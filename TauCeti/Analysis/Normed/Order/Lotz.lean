@@ -15,13 +15,14 @@ import Mathlib.Order.Interval.Finset.Nat
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Zify
 import TauCeti.Analysis.Normed.Module.Dual.Goldstine
+import TauCeti.Analysis.Normed.Order.DualDisjointification
 
 /-!
 # Domination in Lotz's criterion
 
 Two domination conditions on a family of positive operators exclude a weak-star null sequence
-of disjoint positive functionals with simultaneous norming vectors on each finite set. The
-disjoint-vector selection principle is the other input to this part of Lotz's argument.
+of disjoint positive functionals with simultaneous norming vectors on each finite set.
+Proposition 2.33 supplies the disjoint test vectors used in the domination argument.
 
 ## References
 
@@ -63,25 +64,25 @@ def PositiveFunctionalDisjoint.FinitelyMany (f : ℕ → E →P[ℝ] ℝ) : Prop
   ∀ N : ℕ, ∃ s : Finset ℕ, s.card = N ∧ Set.Pairwise (s : Set ℕ)
     (fun i j ↦ PositiveFunctionalDisjoint (f i) (f j))
 
+section BanachLattice
+
+variable {F : Type*} [NormedAddCommGroup F] [Lattice F] [NormedSpace ℝ F]
+  [IsOrderedAddMonoid F] [HasSolidNorm F] [PosSMulMono ℝ F] [CompleteSpace F]
+
 /-- The domination hypotheses in Lotz's argument rule out uniform finite norming vectors
 for a weak-star null sequence of pairwise disjoint positive functionals. -/
 private theorem false_of_lotz_domination
-    (select : ∀ (f : ℕ → E →P[ℝ] ℝ) (u₀ : E) (δ : ℝ), 0 < δ → 0 ≤ u₀ →
-      PositiveFunctionalDisjoint.FinitelyMany f → (∀ n, δ ≤ f n u₀) →
-      ∃ (ν : ℕ → ℕ) (v : ℕ → E) (ε : ℝ), 0 < ε ∧ StrictMono ν ∧
-        (∀ m, v m ∈ Set.Icc (0 : E) u₀) ∧ Pairwise (fun i j ↦ v i ⊓ v j = 0) ∧
-        ∀ m, ε ≤ f (ν m) (v m))
-    (G : Set (E →P[ℝ] E))
-    (hG : ∀ T ∈ G, ∀ {f g : E →P[ℝ] ℝ},
+    (G : Set (F →P[ℝ] F))
+    (hG : ∀ T ∈ G, ∀ {f g : F →P[ℝ] ℝ},
       PositiveFunctionalDisjoint f g → PositiveFunctionalDisjoint (f.comp T) (g.comp T))
-    (u₀ : E) (hu₀ : 0 ≤ u₀)
-    (h₁ : ∀ u : E, ‖u‖ ≤ 1 → ∃ T ∈ G, |u| ≤ T u₀)
-    (h₂ : ∀ (u : ℕ → E) (T : ℕ → E →P[ℝ] E),
-      (∀ n, u n ∈ Set.Icc (0 : E) u₀) → Pairwise (fun i j ↦ u i ⊓ u j = 0) →
+    (u₀ : F) (hu₀ : 0 ≤ u₀)
+    (h₁ : ∀ u : F, ‖u‖ ≤ 1 → ∃ T ∈ G, |u| ≤ T u₀)
+    (h₂ : ∀ (u : ℕ → F) (T : ℕ → F →P[ℝ] F),
+      (∀ n, u n ∈ Set.Icc (0 : F) u₀) → Pairwise (fun i j ↦ u i ⊓ u j = 0) →
       (∀ n, T n ∈ G) → ∃ v, ∀ n, T n (u n) ≤ v)
-    (g : ℕ → E →P[ℝ] ℝ) (hgdis : Pairwise fun i j ↦ PositiveFunctionalDisjoint (g i) (g j))
+    (g : ℕ → F →P[ℝ] ℝ) (hgdis : Pairwise fun i j ↦ PositiveFunctionalDisjoint (g i) (g j))
     (hgw : ∀ x, Tendsto (fun k ↦ g k x) atTop (𝓝 0)) {δ : ℝ} (hδ : 0 < δ)
-    (hnorm : ∀ A : Finset ℕ, ∃ x : E, ‖x‖ ≤ 1 ∧ ∀ n ∈ A, δ < g n x) : False := by
+    (hnorm : ∀ A : Finset ℕ, ∃ x : F, ‖x‖ ≤ 1 ∧ ∀ n ∈ A, δ < g n x) : False := by
   let B (N : ℕ) := Ico (N ^ 2) ((N + 1) ^ 2)
   choose x hxnorm hx using fun N ↦ hnorm (B N)
   choose S hSG hS using fun N ↦ h₁ (x N) (hxnorm N)
@@ -106,13 +107,21 @@ private theorem false_of_lotz_domination
     have hi' := hsqrt (hs hi)
     have hj' := hsqrt (hs hj)
     simpa only [f, T, hi', hj'] using hG (S N) (hSG N) (hgdis hij)
-  obtain ⟨ν, v, ε, hε, hν, hv, hvdis, hlarge⟩ := select f u₀ δ hδ hu₀ hfin hfu
+  have hblocks := hfin
+  rw [PositiveFunctionalDisjoint.FinitelyMany] at hblocks
+  have htests := exists_disjoint_norming_subsequence f hu₀ hδ hfu (fun n ↦ by
+    obtain ⟨s, hs, hpair⟩ := hblocks n
+    exact ⟨s, hs, fun _ hi _ hj hij ↦ hpair hi hj hij⟩)
+  obtain ⟨ν, v, hν, hv, hvdis, hlarge⟩ := htests
+  have hε : 0 < δ / 8 := by positivity
   obtain ⟨w, hw⟩ := h₂ v (fun m ↦ T (ν m)) hv hvdis (fun m ↦ hSG _)
-  have hwlower (m : ℕ) : ε ≤ g (ν m) w :=
+  have hwlower (m : ℕ) : δ / 8 ≤ g (ν m) w :=
     (hlarge m).trans ((g (ν m)).monotone (hw m))
   have hto := (hgw w).comp hν.tendsto_atTop
   obtain ⟨m, hm⟩ := (hto.eventually (gt_mem_nhds hε)).exists
   exact hm.not_ge (hwlower m)
+
+end BanachLattice
 
 omit [Lattice E] in
 /-- A uniform positive bidual lower bound gives simultaneous norming vectors on each
@@ -150,25 +159,25 @@ theorem exists_unitBall_uniform_lt_of_le_bidual_apply
   change -(c * ε / 2) < f n x - z ⟨n, hn⟩ at hneg
   linarith
 
+section BanachLattice
+
+variable {F : Type*} [NormedAddCommGroup F] [Lattice F] [NormedSpace ℝ F]
+  [IsOrderedAddMonoid F] [HasSolidNorm F] [PosSMulMono ℝ F] [CompleteSpace F]
+
 /-- The domination hypotheses force a weak-star null sequence of pairwise disjoint positive
-functionals to converge weakly to zero whenever disjoint test vectors can be selected. -/
+functionals to converge weakly to zero. -/
 theorem tendsto_bidual_apply_of_lotz_domination
-    (select : ∀ (f : ℕ → E →P[ℝ] ℝ) (u₀ : E) (δ : ℝ), 0 < δ → 0 ≤ u₀ →
-      PositiveFunctionalDisjoint.FinitelyMany f → (∀ n, δ ≤ f n u₀) →
-      ∃ (ν : ℕ → ℕ) (v : ℕ → E) (ε : ℝ), 0 < ε ∧ StrictMono ν ∧
-        (∀ m, v m ∈ Set.Icc (0 : E) u₀) ∧ Pairwise (fun i j ↦ v i ⊓ v j = 0) ∧
-        ∀ m, ε ≤ f (ν m) (v m))
-    (G : Set (E →P[ℝ] E))
-    (hG : ∀ T ∈ G, ∀ {f g : E →P[ℝ] ℝ},
+    (G : Set (F →P[ℝ] F))
+    (hG : ∀ T ∈ G, ∀ {f g : F →P[ℝ] ℝ},
       PositiveFunctionalDisjoint f g → PositiveFunctionalDisjoint (f.comp T) (g.comp T))
-    (u₀ : E) (hu₀ : 0 ≤ u₀)
-    (h₁ : ∀ u : E, ‖u‖ ≤ 1 → ∃ T ∈ G, |u| ≤ T u₀)
-    (h₂ : ∀ (u : ℕ → E) (T : ℕ → E →P[ℝ] E),
-      (∀ n, u n ∈ Set.Icc (0 : E) u₀) → Pairwise (fun i j ↦ u i ⊓ u j = 0) →
+    (u₀ : F) (hu₀ : 0 ≤ u₀)
+    (h₁ : ∀ u : F, ‖u‖ ≤ 1 → ∃ T ∈ G, |u| ≤ T u₀)
+    (h₂ : ∀ (u : ℕ → F) (T : ℕ → F →P[ℝ] F),
+      (∀ n, u n ∈ Set.Icc (0 : F) u₀) → Pairwise (fun i j ↦ u i ⊓ u j = 0) →
       (∀ n, T n ∈ G) → ∃ v, ∀ n, T n (u n) ≤ v)
-    (g : ℕ → E →P[ℝ] ℝ) (hgdis : Pairwise fun i j ↦ PositiveFunctionalDisjoint (g i) (g j))
+    (g : ℕ → F →P[ℝ] ℝ) (hgdis : Pairwise fun i j ↦ PositiveFunctionalDisjoint (g i) (g j))
     (hgw : ∀ x, Tendsto (fun n ↦ g n x) atTop (𝓝 0))
-    (Φ : StrongDual ℝ (StrongDual ℝ E)) :
+    (Φ : StrongDual ℝ (StrongDual ℝ F)) :
     Tendsto (fun n ↦ Φ (g n).toContinuousLinearMap) atTop (𝓝 0) := by
   by_contra hn
   rw [Metric.tendsto_atTop] at hn
@@ -184,7 +193,7 @@ theorem tendsto_bidual_apply_of_lotz_domination
     rcases le_abs'.1 hdist with h | h
     · exact Or.inr h
     · exact Or.inl h
-  obtain ⟨Ψ, φ, hφ, hΨ⟩ : ∃ Ψ : StrongDual ℝ (StrongDual ℝ E), ∃ φ : ℕ → ℕ,
+  obtain ⟨Ψ, φ, hφ, hΨ⟩ : ∃ Ψ : StrongDual ℝ (StrongDual ℝ F), ∃ φ : ℕ → ℕ,
       StrictMono φ ∧ ∀ k, ε ≤ Ψ (g (φ k)).toContinuousLinearMap := by
     rcases frequently_or_distrib.1 hfr with h | h
     · obtain ⟨φ, hφ, hφ'⟩ := extraction_of_frequently_atTop h
@@ -193,8 +202,10 @@ theorem tendsto_bidual_apply_of_lotz_domination
       exact ⟨-Φ, φ, hφ, fun k ↦ by
         simpa only [neg_apply, le_neg] using hφ' k⟩
   obtain ⟨δ, hδ, hnorm⟩ := exists_unitBall_uniform_lt_of_le_bidual_apply _ Ψ hε hΨ
-  exact false_of_lotz_domination select G hG u₀ hu₀ h₁ h₂ (g ∘ φ)
+  exact false_of_lotz_domination G hG u₀ hu₀ h₁ h₂ (g ∘ φ)
     (fun _ _ hij ↦ hgdis (hφ.injective.ne hij)) (fun x ↦ (hgw x).comp hφ.tendsto_atTop)
     hδ hnorm
+
+end BanachLattice
 
 end TauCeti
