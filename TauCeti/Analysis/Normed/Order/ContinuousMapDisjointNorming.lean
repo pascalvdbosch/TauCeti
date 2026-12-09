@@ -65,25 +65,16 @@ private theorem integral_le_measureReal {f : C(X, ℝ)} (hf1 : ∀ x, f x ≤ 1)
 
 end IntegralBounds
 
-private theorem extraction_step (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
-    (μ : ℕ → Measure X) [∀ n, IsFiniteMeasure (μ n)] (hμreg : ∀ n, (μ n).Regular)
-    (hrep : ∀ n f, ψ n f = ∫ x, f x ∂μ n) (hμ1 : ∀ n, (μ n).real univ = 1)
-    (P : ℕ → Finset ℕ) (hPcard : ∀ j, (P j).card = j + 1)
-    (hPdis : ∀ j, ∀ a ∈ P j, ∀ b ∈ P j, a ≠ b →
-      ∀ w : C(X, ℝ), 0 ≤ w → ∀ r : ℝ, 0 < r →
-        ∃ x ∈ Set.Icc 0 w, ψ a x + ψ b (w - x) < r)
-    (ρ : StrongDual ℝ C(X, ℝ))
-    (hρ : ∀ f, Tendsto (fun j : ℕ => (1 / ((j : ℝ) + 1)) * ∑ i ∈ P j, ψ i f)
+private theorem exists_small_mass_block (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
+    (μ : ℕ → Measure X) [∀ n, IsFiniteMeasure (μ n)]
+    (hrep : ∀ n f, ψ n f = ∫ x, f x ∂μ n)
+    (P : ℕ → Finset ℕ) (ρ : StrongDual ℝ C(X, ℝ))
+    (hρ : ∀ f, Tendsto (fun j : ℕ ↦ (1 / ((j : ℝ) + 1)) * ∑ i ∈ P j, ψ i f)
       (hyperfilter ℕ : Filter ℕ) (𝓝 (ρ f)))
-    (νρ : Measure X) [IsFiniteMeasure νρ] (hνreg : νρ.Regular) (hνrep : ∀ f, ρ f = ∫ x, f x ∂νρ)
-    (hν1 : νρ.real univ = 1)
-    {Z : Set X} (hZ : IsClosed Z) (hZρ : νρ.real Z ≤ 1 / 8) (M k : ℕ) :
-    ∃ n, M ≤ n ∧ ∃ (h : C(X, ℝ)) (D : Set X), IsClosed D ∧ (∀ x, 0 ≤ h x ∧ h x ≤ 1) ∧
-      1 / 8 ≤ ψ n h ∧ (∀ x ∈ Z, h x = 0) ∧ (∀ x, 0 < h x → x ∈ D) ∧ Disjoint D Z ∧
-      νρ.real D ≤ (1 / 2) ^ (k + 4) := by
-  set L : ℕ := 2 ^ (k + 4)
-  have hL : 0 < L := by positivity
-  -- an open `O ⊇ Z` with small measure and an Urysohn function `g`
+    (νρ : Measure X) [IsFiniteMeasure νρ] (hνreg : νρ.Regular)
+    (hνrep : ∀ f, ρ f = ∫ x, f x ∂νρ)
+    {Z : Set X} (hZ : IsClosed Z) (hZρ : νρ.real Z ≤ 1 / 8) (M L : ℕ) :
+    ∃ j : ℕ, 2 * (M + L) + 2 ≤ j ∧ (∑ i ∈ P j, (μ i).real Z) < ((j : ℝ) + 1) / 4 := by
   have hZlt : νρ Z < ENNReal.ofReal (3 / 16) := by
     rw [← ENNReal.ofReal_toReal (measure_ne_top νρ Z)]
     exact (ENNReal.ofReal_lt_ofReal_iff (by norm_num)).2 (by
@@ -113,38 +104,43 @@ private theorem extraction_step (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
     have h2 := Finset.sum_le_sum h1
     rw [one_div, inv_mul_lt_iff₀ hj1] at hjavg
     linarith
-  -- the good indices
+  exact ⟨j, hjbig, hsumZ⟩
+
+private theorem exists_fin_embedding_of_small_sum (S : Finset ℕ) (m : ℕ → ℝ)
+    (hm : ∀ i, 0 ≤ m i) {j M L : ℕ} (hScard : S.card = j + 1)
+    (hjbig : 2 * (M + L) + 2 ≤ j) (hsumZ : ∑ i ∈ S, m i < ((j : ℝ) + 1) / 4) :
+    ∃ e : Fin L ↪o ℕ, (∀ t, e t ∈ S) ∧ (∀ t, m (e t) ≤ 1 / 2) ∧ ∀ t, M ≤ e t := by
   classical
-  set good := S.filter fun i => (μ i).real Z ≤ 1 / 2 ∧ M ≤ i
+  set good := S.filter fun i => m i ≤ 1 / 2 ∧ M ≤ i
   have hgood : L ≤ good.card := by
     have hsplit := Finset.card_filter_add_card_filter_not
-      (s := S) (fun i => (μ i).real Z ≤ 1 / 2 ∧ M ≤ i)
-    have hbad : (S.filter fun i => ¬((μ i).real Z ≤ 1 / 2 ∧ M ≤ i)).card ≤
-        (S.filter fun i => 1 / 2 < (μ i).real Z).card + (Finset.range M).card := by
+      (s := S) (fun i => m i ≤ 1 / 2 ∧ M ≤ i)
+    have hbad : (S.filter fun i => ¬(m i ≤ 1 / 2 ∧ M ≤ i)).card ≤
+        (S.filter fun i => 1 / 2 < m i).card + (Finset.range M).card := by
       refine (Finset.card_le_card ?_).trans (Finset.card_union_le _ _)
       intro i hi
       rw [Finset.mem_filter] at hi
       rw [Finset.mem_union, Finset.mem_filter, Finset.mem_range]
-      by_cases h : (μ i).real Z ≤ 1 / 2
+      by_cases h : m i ≤ 1 / 2
       · right; push Not at hi; exact hi.2 h
       · left; exact ⟨hi.1, not_le.1 h⟩
-    have hhalf : ((S.filter fun i => 1 / 2 < (μ i).real Z).card : ℝ) * (1 / 2) <
+    have hhalf : ((S.filter fun i => 1 / 2 < m i).card : ℝ) * (1 / 2) <
         ((j : ℝ) + 1) / 4 := by
-      calc ((S.filter fun i => 1 / 2 < (μ i).real Z).card : ℝ) * (1 / 2)
-          = ∑ _i ∈ S.filter fun i => 1 / 2 < (μ i).real Z, (1 / 2 : ℝ) := by simp
-        _ ≤ ∑ i ∈ S.filter fun i => 1 / 2 < (μ i).real Z, (μ i).real Z :=
+      calc ((S.filter fun i => 1 / 2 < m i).card : ℝ) * (1 / 2)
+          = ∑ _i ∈ S.filter fun i => 1 / 2 < m i, (1 / 2 : ℝ) := by simp
+        _ ≤ ∑ i ∈ S.filter fun i => 1 / 2 < m i, m i :=
             Finset.sum_le_sum fun i hi => (Finset.mem_filter.1 hi).2.le
-        _ ≤ ∑ i ∈ S, (μ i).real Z := Finset.sum_le_sum_of_subset_of_nonneg
-            (Finset.filter_subset _ _) fun i _ _ => measureReal_nonneg
+        _ ≤ ∑ i ∈ S, m i := Finset.sum_le_sum_of_subset_of_nonneg
+            (Finset.filter_subset _ _) fun i _ _ => hm i
         _ < _ := hsumZ
     rw [Finset.card_range] at hbad
-    have hSc : (S.card : ℝ) = j + 1 := by rw [hPcard]; push_cast; ring
-    have hbad' : ((S.filter fun i => ¬((μ i).real Z ≤ 1 / 2 ∧ M ≤ i)).card : ℝ) <
+    have hSc : (S.card : ℝ) = j + 1 := by rw [hScard]; push_cast; ring
+    have hbad' : ((S.filter fun i => ¬(m i ≤ 1 / 2 ∧ M ≤ i)).card : ℝ) <
         ((j : ℝ) + 1) / 2 + M := by
       have := (Nat.cast_le (α := ℝ)).2 hbad
       push_cast at this
       linarith
-    have hsplit' : (good.card : ℝ) + ((S.filter fun i => ¬((μ i).real Z ≤ 1 / 2 ∧ M ≤ i)).card :
+    have hsplit' : (good.card : ℝ) + ((S.filter fun i => ¬(m i ≤ 1 / 2 ∧ M ≤ i)).card :
         ℝ) = S.card := by exact_mod_cast hsplit
     have hjbig' : (2 : ℝ) * (M + L) + 2 ≤ j := by exact_mod_cast hjbig
     have : (L : ℝ) ≤ good.card := by linarith
@@ -153,9 +149,16 @@ private theorem extraction_step (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
   set e := G.orderEmbOfFin hGcard
   have heG : ∀ t, e t ∈ G := fun t => G.orderEmbOfFin_mem hGcard t
   have heS : ∀ t, e t ∈ S := fun t => (Finset.mem_filter.1 (hGgood (heG t))).1
-  have heZ : ∀ t, (μ (e t)).real Z ≤ 1 / 2 := fun t => (Finset.mem_filter.1 (hGgood (heG t))).2.1
+  have heZ : ∀ t, m (e t) ≤ 1 / 2 := fun t => (Finset.mem_filter.1 (hGgood (heG t))).2.1
   have heM : ∀ t, M ≤ e t := fun t => (Finset.mem_filter.1 (hGgood (heG t))).2.2
-  -- compact sets off `Z` carrying most of the mass
+  exact ⟨e, heS, heZ, heM⟩
+
+private theorem exists_urysohn_norming_off_closed {L : ℕ} (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
+    (μ : ℕ → Measure X) [∀ n, IsFiniteMeasure (μ n)] (hμreg : ∀ n, (μ n).Regular)
+    (hrep : ∀ n f, ψ n f = ∫ x, f x ∂μ n) (hμ1 : ∀ n, (μ n).real univ = 1)
+    (e : Fin L ↪o ℕ) {Z : Set X} (hZ : IsClosed Z) (heZ : ∀ t, (μ (e t)).real Z ≤ 1 / 2) :
+    ∃ w : C(X, ℝ), (∀ x ∈ Z, w x = 0) ∧ (∀ x, 0 ≤ w x ∧ w x ≤ 1) ∧
+      ∀ t, 7 / 16 < ψ (e t) w := by
   have hKex : ∀ t : Fin L, ∃ K ⊆ Zᶜ, IsCompact K ∧ ENNReal.ofReal (7 / 16) < μ (e t) K := by
     intro t
     let : _ := hμreg (e t)
@@ -172,7 +175,6 @@ private theorem extraction_step (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
     rw [Set.disjoint_iUnion_right]; intro t
     exact Set.disjoint_left.2 fun x hxZ hxK => hKZ t hxK hxZ
   obtain ⟨w, hw0, hw1, hw01⟩ := exists_continuous_zero_one_of_isClosed hZ hCc.isClosed hCZ
-  have hwnn : (0 : C(X, ℝ)) ≤ w := fun x => (hw01 x).1
   have hψw : ∀ t, 7 / 16 < ψ (e t) w := by
     intro t
     rw [hrep]
@@ -184,11 +186,13 @@ private theorem extraction_step (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
       have := (ENNReal.toReal_lt_toReal ENNReal.ofReal_ne_top (measure_ne_top _ _)).2 (hKμ t)
       rwa [ENNReal.toReal_ofReal (by norm_num)] at this
     linarith
-  -- the finite block below `w`
-  obtain ⟨v, hv0w, hvdis, hvψ⟩ :=
-    exists_disjoint_norming_of_forall_exists_complement (fun t ↦ ψ (e t)) hwnn
-      (by norm_num : (0 : ℝ) < 1 / 16) fun s t hst ↦
-        hPdis j _ (heS s) _ (heS t) (fun h ↦ hst (e.injective h)) w hwnn
+  exact ⟨w, hw0, hw01, hψw⟩
+
+omit [CompactSpace X] [T2Space X] in
+private theorem exists_small_superlevel {L : ℕ} (hL : 0 < L)
+    (v : Fin L → C(X, ℝ)) (hvdis : Pairwise (fun i j ↦ v i ⊓ v j = 0))
+    (νρ : Measure X) [IsFiniteMeasure νρ] (hν1 : νρ.real univ = 1) :
+    ∃ t : Fin L, νρ.real {x | 1 / 4 ≤ v t x} ≤ 1 / (L : ℝ) := by
   set D : Fin L → Set X := fun t => {x | 1 / 4 ≤ v t x}
   have hDc : ∀ t, IsClosed (D t) := fun t => isClosed_le continuous_const (v t).continuous
   have hDdis : ∀ s t, s ≠ t → Disjoint (D s) (D t) := by
@@ -211,68 +215,93 @@ private theorem extraction_step (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
     rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
       mul_one_div_cancel (by exact_mod_cast hL.ne')]
     exact hsumD
-  -- the selected piece
-  set hh : C(X, ℝ) := (v t - (1 / 4 : ℝ) • (1 : C(X, ℝ))) ⊔ 0
-  have hhx : ∀ x, hh x = max (v t x - 1 / 4) 0 := fun x => by
+  exact ⟨t, ht⟩
+
+omit [CompactSpace X] [T2Space X] [MeasurableSpace X] [BorelSpace X] in
+private theorem exists_truncated_norming_function (ψ : C(X, ℝ) →P[ℝ] ℝ) (hone : ψ 1 = 1)
+    {w v : C(X, ℝ)} (hv0w : v ∈ Icc 0 w) {Z : Set X}
+    (hw0 : ∀ x ∈ Z, w x = 0) (hw01 : ∀ x, 0 ≤ w x ∧ w x ≤ 1)
+    (hψw : 7 / 16 < ψ w) (hvψ : ψ w - 1 / 16 ≤ ψ v) :
+    ∃ (h : C(X, ℝ)) (D : Set X), IsClosed D ∧ (∀ x, 0 ≤ h x ∧ h x ≤ 1) ∧
+      1 / 8 ≤ ψ h ∧ (∀ x ∈ Z, h x = 0) ∧ (∀ x, 0 < h x → x ∈ D) ∧ Disjoint D Z ∧
+      D = {x | 1 / 4 ≤ v x} := by
+  let D : Set X := {x | 1 / 4 ≤ v x}
+  set hh : C(X, ℝ) := (v - (1 / 4 : ℝ) • (1 : C(X, ℝ))) ⊔ 0
+  have hhx : ∀ x, hh x = max (v x - 1 / 4) 0 := fun x => by
     simp [hh, ContinuousMap.sup_apply]
-  have hvw : ∀ x, v t x ≤ w x := fun x => (hv0w t).2 x
-  refine ⟨e t, heM t, hh, D t, hDc t, fun x => ⟨by rw [hhx]; exact le_max_right _ _, ?_⟩, ?_,
-    fun x hx => ?_, fun x hx => ?_, ?_, ?_⟩
+  have hvw : ∀ x, v x ≤ w x := fun x => hv0w.2 x
+  refine ⟨hh, D, isClosed_le continuous_const v.continuous,
+    fun x ↦ ⟨by rw [hhx]; exact le_max_right _ _, ?_⟩, ?_,
+    fun x hx ↦ ?_, fun x hx ↦ ?_, ?_, rfl⟩
   · rw [hhx]
     exact max_le (by linarith [hvw x, (hw01 x).2]) zero_le_one
-  · have hle : v t ≤ hh + (1 / 4 : ℝ) • (1 : C(X, ℝ)) := fun x => by
-      change v t x ≤ hh x + 1 / 4 * 1
-      rw [hhx]; linarith [le_max_left (v t x - 1 / 4) 0]
-    have h1 : ψ (e t) (v t) ≤ ψ (e t) (hh + (1 / 4 : ℝ) • 1) :=
-      (ψ (e t)).monotone hle
+  · have hle : v ≤ hh + (1 / 4 : ℝ) • (1 : C(X, ℝ)) := fun x => by
+      change v x ≤ hh x + 1 / 4 * 1
+      rw [hhx]; linarith [le_max_left (v x - 1 / 4) 0]
+    have h1 : ψ v ≤ ψ (hh + (1 / 4 : ℝ) • 1) := ψ.monotone hle
     rw [map_add, map_smul, smul_eq_mul] at h1
-    have h1' : ψ (e t) 1 = 1 := by
-      rw [hrep]
-      change ∫ _x, (1 : ℝ) ∂μ (e t) = 1
-      rw [integral_const, smul_eq_mul, mul_one]; exact hμ1 _
-    rw [h1'] at h1
-    have h2 := hvψ t
-    have h3 := hψw t
-    linarith
+    rw [hone] at h1
+    linarith only [h1, hvψ, hψw]
   · rw [hhx]
-    have : v t x ≤ 0 := (hvw x).trans (le_of_eq (hw0 hx))
+    have : v x ≤ 0 := (hvw x).trans (le_of_eq (hw0 x hx))
     exact max_eq_right (by linarith)
-  · change 1 / 4 ≤ v t x
+  · change 1 / 4 ≤ v x
     rw [hhx] at hx
     by_contra h; push Not at h
-    have : max (v t x - 1 / 4) 0 = 0 := max_eq_right (by linarith)
+    have : max (v x - 1 / 4) 0 = 0 := max_eq_right (by linarith)
     linarith
   · refine Set.disjoint_left.2 fun x hxD hxZ => ?_
-    have h1 : v t x ≤ 0 := (hvw x).trans (le_of_eq (hw0 hxZ))
-    have h2 : (1 / 4 : ℝ) ≤ v t x := hxD
+    have h1 : v x ≤ 0 := (hvw x).trans (le_of_eq (hw0 x hxZ))
+    have h2 : (1 / 4 : ℝ) ≤ v x := hxD
     linarith
-  · calc νρ.real (D t) ≤ 1 / (L : ℝ) := ht
-      _ = (1 / 2) ^ (k + 4) := by simp [L, one_div, inv_pow]
 
-/-- **Infinite disjoint extraction in `C(X)`.** A finitely disjoint sequence of positive
-functionals with `ψ_n(1) = 1` has a subsequence `ψ_{σ m}` and pairwise disjoint `h_m ∈ [0, 1]`
-with `ψ_{σ m}(h_m) ≥ 1/8`. -/
-theorem exists_disjoint_norming_continuousMap (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
-    (hone : ∀ n, ψ n 1 = 1)
-    (hfd : ∀ N : ℕ, ∃ P : Finset ℕ, P.card = N ∧ Set.Pairwise (P : Set ℕ)
-      (fun a b ↦ ∀ w : C(X, ℝ), 0 ≤ w → ∀ r : ℝ, 0 < r →
-        ∃ x ∈ Set.Icc 0 w, ψ a x + ψ b (w - x) < r)) :
-    ∃ (σ : ℕ → ℕ) (h : ℕ → C(X, ℝ)), StrictMono σ ∧ (∀ m x, 0 ≤ h m x ∧ h m x ≤ 1) ∧
-      (∀ i j, i ≠ j → h i ⊓ h j = 0) ∧ ∀ m, 1 / 8 ≤ ψ (σ m) (h m) := by
-  classical
-  -- blocks
-  choose P hPcard hPdis using fun j : ℕ => hfd (j + 1)
-  have hrep (n : ℕ) := (ψ n).toContinuousLinearMap.toLinearMap
-    |>.exists_isProbabilityMeasure_integral_eq_div (by
-      change 0 < ψ n 1
-      rw [hone]
-      exact zero_lt_one)
-      (fun _ hf ↦ (ψ n).map_nonneg hf)
-  choose μ hμprob hμreg hμrep using hrep
-  let : ∀ n, IsProbabilityMeasure (μ n) := hμprob
-  have hrep' (n : ℕ) (f : C(X, ℝ)) : ψ n f = ∫ x, f x ∂μ n := by
-    simpa [hone] using (hμrep n f).symm
-  have hμ1 (n : ℕ) : (μ n).real univ = 1 := by simp
+private theorem extraction_step (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
+    (μ : ℕ → Measure X) [∀ n, IsFiniteMeasure (μ n)] (hμreg : ∀ n, (μ n).Regular)
+    (hrep : ∀ n f, ψ n f = ∫ x, f x ∂μ n) (hμ1 : ∀ n, (μ n).real univ = 1)
+    (P : ℕ → Finset ℕ) (hPcard : ∀ j, (P j).card = j + 1)
+    (hPdis : ∀ j, ∀ a ∈ P j, ∀ b ∈ P j, a ≠ b →
+      ∀ w : C(X, ℝ), 0 ≤ w → ∀ r : ℝ, 0 < r →
+        ∃ x ∈ Set.Icc 0 w, ψ a x + ψ b (w - x) < r)
+    (ρ : StrongDual ℝ C(X, ℝ))
+    (hρ : ∀ f, Tendsto (fun j : ℕ => (1 / ((j : ℝ) + 1)) * ∑ i ∈ P j, ψ i f)
+      (hyperfilter ℕ : Filter ℕ) (𝓝 (ρ f)))
+    (νρ : Measure X) [IsFiniteMeasure νρ] (hνreg : νρ.Regular) (hνrep : ∀ f, ρ f = ∫ x, f x ∂νρ)
+    (hν1 : νρ.real univ = 1)
+    {Z : Set X} (hZ : IsClosed Z) (hZρ : νρ.real Z ≤ 1 / 8) (M k : ℕ) :
+    ∃ n, M ≤ n ∧ ∃ (h : C(X, ℝ)) (D : Set X), IsClosed D ∧ (∀ x, 0 ≤ h x ∧ h x ≤ 1) ∧
+      1 / 8 ≤ ψ n h ∧ (∀ x ∈ Z, h x = 0) ∧ (∀ x, 0 < h x → x ∈ D) ∧ Disjoint D Z ∧
+      νρ.real D ≤ (1 / 2) ^ (k + 4) := by
+  let L : ℕ := 2 ^ (k + 4)
+  have hL : 0 < L := by positivity
+  obtain ⟨j, hjbig, hsum⟩ :=
+    exists_small_mass_block ψ μ hrep P ρ hρ νρ hνreg hνrep hZ hZρ M L
+  obtain ⟨e, heS, heZ, heM⟩ :=
+    exists_fin_embedding_of_small_sum (P j) (fun i ↦ (μ i).real Z)
+      (fun _ ↦ measureReal_nonneg) (hPcard j) hjbig hsum
+  obtain ⟨w, hw0, hw01, hψw⟩ := exists_urysohn_norming_off_closed ψ μ hμreg hrep hμ1 e hZ heZ
+  have hwnn : (0 : C(X, ℝ)) ≤ w := fun x ↦ (hw01 x).1
+  obtain ⟨v, hv0w, hvdis, hvψ⟩ :=
+    exists_disjoint_norming_of_forall_exists_complement (fun t ↦ ψ (e t)) hwnn
+      (by norm_num : (0 : ℝ) < 1 / 16) fun s t hst ↦
+        hPdis j _ (heS s) _ (heS t) (fun h ↦ hst (e.injective h)) w hwnn
+  obtain ⟨t, ht⟩ := exists_small_superlevel hL v hvdis νρ hν1
+  have hone : ψ (e t) 1 = 1 := by
+    rw [hrep]
+    change ∫ _x, (1 : ℝ) ∂μ (e t) = 1
+    rw [integral_const, smul_eq_mul, mul_one]
+    exact hμ1 _
+  obtain ⟨h, D, hDc, hh01, hhψ, hhZ, hhD, hdis, hD⟩ :=
+    exists_truncated_norming_function (ψ (e t)) hone (hv0w t) hw0 hw01 (hψw t) (hvψ t)
+  refine ⟨e t, heM t, h, D, hDc, hh01, hhψ, hhZ, hhD, hdis, ?_⟩
+  rw [hD]
+  exact ht.trans_eq (by simp [L, one_div, inv_pow])
+
+omit [T2Space X] [MeasurableSpace X] [BorelSpace X] in
+private theorem exists_block_average_state (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
+    (hone : ∀ n, ψ n 1 = 1) (P : ℕ → Finset ℕ) (hPcard : ∀ j, (P j).card = j + 1) :
+    ∃ ρ ∈ OrderUnit.stateSpace (1 : C(X, ℝ)), ∀ f : C(X, ℝ),
+      Tendsto (fun j : ℕ ↦ (1 / ((j : ℝ) + 1)) * ∑ i ∈ P j, ψ i f)
+        (hyperfilter ℕ : Filter ℕ) (𝓝 (ρ f)) := by
   let avg (j : ℕ) : StrongDual ℝ C(X, ℝ) :=
     (1 / ((j : ℝ) + 1)) • ∑ i ∈ P j, (ψ i).toContinuousLinearMap
   have havg (j : ℕ) (f : C(X, ℝ)) :
@@ -306,26 +335,28 @@ theorem exists_disjoint_norming_continuousMap (ψ : ℕ → C(X, ℝ) →P[ℝ] 
     rw [Ultrafilter.coe_map] at hρlim
     simpa only [Function.comp_def, id_eq, havg] using
       (WeakDual.continuous_eval continuous_id f).continuousAt.tendsto.comp hρlim
-  have hρ1 := OrderUnit.apply_eq_one_of_mem_stateSpace hρmem
-  obtain ⟨νρ, hνprob, hνreg, hνrep⟩ :=
-    (WeakDual.toStrongDual ρ).toLinearMap.exists_isProbabilityMeasure_integral_eq_div
-      (by simp [WeakDual.toStrongDual_apply, hρ1])
-      (fun _ hf ↦ OrderUnit.map_nonneg_of_mem_stateSpace hρmem hf)
-  let : IsProbabilityMeasure νρ := hνprob
-  have hνrep' (f : C(X, ℝ)) : ρ f = ∫ x, f x ∂νρ := by
-    simpa [WeakDual.toStrongDual_apply, hρ1] using (hνrep f).symm
-  have hν1 : νρ.real univ = 1 := by simp
-  -- the step as a total function
-  have step : ∀ (Z : Set X) (M k : ℕ), ∃ (n : ℕ) (h : C(X, ℝ)) (D : Set X),
+  exact ⟨ρ, hρmem, hρ'⟩
+
+omit [CompactSpace X] [T2Space X] [MeasurableSpace X] [BorelSpace X] in
+private theorem inf_eq_zero_of_pointwise (f g : C(X, ℝ)) (hf : 0 ≤ f) (hg : 0 ≤ g)
+    (h : ∀ x, f x = 0 ∨ g x = 0) : f ⊓ g = 0 := by
+  ext x
+  rw [ContinuousMap.inf_apply, ContinuousMap.zero_apply]
+  rcases h x with h' | h'
+  · rw [h']
+    exact min_eq_left (hg x)
+  · rw [h']
+    exact min_eq_right (hf x)
+
+omit [CompactSpace X] [T2Space X] [BorelSpace X] in
+private theorem iterate_extraction (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ) (νρ : Measure X)
+    [IsFiniteMeasure νρ]
+    (step : ∀ (Z : Set X) (M k : ℕ), ∃ (n : ℕ) (h : C(X, ℝ)) (D : Set X),
       (IsClosed Z ∧ νρ.real Z ≤ 1 / 8) → (M ≤ n ∧ IsClosed D ∧ (∀ x, 0 ≤ h x ∧ h x ≤ 1) ∧
         1 / 8 ≤ ψ n h ∧ (∀ x ∈ Z, h x = 0) ∧ (∀ x, 0 < h x → x ∈ D) ∧ Disjoint D Z ∧
-        νρ.real D ≤ (1 / 2) ^ (k + 4)) := by
-    intro Z M k
-    by_cases hZ : IsClosed Z ∧ νρ.real Z ≤ 1 / 8
-    · obtain ⟨n, hn, h, D, hD⟩ := extraction_step ψ μ hμreg hrep' hμ1 P hPcard hPdis
-        (WeakDual.toStrongDual ρ) hρ' νρ hνreg hνrep' hν1 hZ.1 hZ.2 M k
-      exact ⟨n, h, D, fun _ => ⟨hn, hD⟩⟩
-    · exact ⟨0, 0, ∅, fun h => absurd h hZ⟩
+        νρ.real D ≤ (1 / 2) ^ (k + 4))) :
+    ∃ (σ : ℕ → ℕ) (h : ℕ → C(X, ℝ)), StrictMono σ ∧ (∀ m x, 0 ≤ h m x ∧ h m x ≤ 1) ∧
+      (∀ i j, i ≠ j → h i ⊓ h j = 0) ∧ ∀ m, 1 / 8 ≤ ψ (σ m) (h m) := by
   choose nf hf Df hprop using step
   set seq : ℕ → Set X × ℕ := fun m =>
     Nat.rec ((∅ : Set X), 0) (fun m p => (p.1 ∪ Df p.1 p.2 m, nf p.1 p.2 m + 1)) m
@@ -372,14 +403,56 @@ theorem exists_disjoint_norming_continuousMap (ψ : ℕ → C(X, ℝ) →P[ℝ] 
       exact (hP b).2.2.2.2.1 x (hDZ a b hab ((hP a).2.2.2.2.2.1 x hx))
     · left
       exact le_antisymm (not_lt.1 hx) ((hP a).2.2.1 x).1
-  ext x
-  simp only [ContinuousMap.inf_apply, ContinuousMap.zero_apply]
+  apply inf_eq_zero_of_pointwise _ _ (fun x ↦ ((hP i).2.2.1 x).1) (fun x ↦ ((hP j).2.2.1 x).1)
   rcases Nat.lt_or_gt_of_ne hij with h | h
-  · rcases key i j h x with h' | h'
-    · rw [h', min_eq_left ((hP j).2.2.1 x).1]
-    · rw [h', min_eq_right ((hP i).2.2.1 x).1]
-  · rcases key j i h x with h' | h'
-    · rw [h', min_eq_right ((hP i).2.2.1 x).1]
-    · rw [h', min_eq_left ((hP j).2.2.1 x).1]
+  · exact key i j h
+  · exact fun x ↦ (key j i h x).symm
+
+/-- **Infinite disjoint extraction in `C(X)`.** A finitely disjoint sequence of positive
+functionals with `ψ_n(1) = 1` has a subsequence `ψ_{σ m}` and pairwise disjoint `h_m ∈ [0, 1]`
+with `ψ_{σ m}(h_m) ≥ 1/8`. -/
+theorem exists_disjoint_norming_continuousMap (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
+    (hone : ∀ n, ψ n 1 = 1)
+    (hfd : ∀ N : ℕ, ∃ P : Finset ℕ, P.card = N ∧ Set.Pairwise (P : Set ℕ)
+      (fun a b ↦ ∀ w : C(X, ℝ), 0 ≤ w → ∀ r : ℝ, 0 < r →
+        ∃ x ∈ Set.Icc 0 w, ψ a x + ψ b (w - x) < r)) :
+    ∃ (σ : ℕ → ℕ) (h : ℕ → C(X, ℝ)), StrictMono σ ∧ (∀ m x, 0 ≤ h m x ∧ h m x ≤ 1) ∧
+      (∀ i j, i ≠ j → h i ⊓ h j = 0) ∧ ∀ m, 1 / 8 ≤ ψ (σ m) (h m) := by
+  classical
+  -- blocks
+  choose P hPcard hPdis using fun j : ℕ => hfd (j + 1)
+  have hrep (n : ℕ) := (ψ n).toContinuousLinearMap.toLinearMap
+    |>.exists_isProbabilityMeasure_integral_eq_div (by
+      change 0 < ψ n 1
+      rw [hone]
+      exact zero_lt_one)
+      (fun _ hf ↦ (ψ n).map_nonneg hf)
+  choose μ hμprob hμreg hμrep using hrep
+  let : ∀ n, IsProbabilityMeasure (μ n) := hμprob
+  have hrep' (n : ℕ) (f : C(X, ℝ)) : ψ n f = ∫ x, f x ∂μ n := by
+    simpa [hone] using (hμrep n f).symm
+  have hμ1 (n : ℕ) : (μ n).real univ = 1 := by simp
+  obtain ⟨ρ, hρmem, hρ'⟩ := exists_block_average_state ψ hone P hPcard
+  have hρ1 := OrderUnit.apply_eq_one_of_mem_stateSpace hρmem
+  obtain ⟨νρ, hνprob, hνreg, hνrep⟩ :=
+    (WeakDual.toStrongDual ρ).toLinearMap.exists_isProbabilityMeasure_integral_eq_div
+      (by simp [WeakDual.toStrongDual_apply, hρ1])
+      (fun _ hf ↦ OrderUnit.map_nonneg_of_mem_stateSpace hρmem hf)
+  let : IsProbabilityMeasure νρ := hνprob
+  have hνrep' (f : C(X, ℝ)) : ρ f = ∫ x, f x ∂νρ := by
+    simpa [WeakDual.toStrongDual_apply, hρ1] using (hνrep f).symm
+  have hν1 : νρ.real univ = 1 := by simp
+  -- the step as a total function
+  have step : ∀ (Z : Set X) (M k : ℕ), ∃ (n : ℕ) (h : C(X, ℝ)) (D : Set X),
+      (IsClosed Z ∧ νρ.real Z ≤ 1 / 8) → (M ≤ n ∧ IsClosed D ∧ (∀ x, 0 ≤ h x ∧ h x ≤ 1) ∧
+        1 / 8 ≤ ψ n h ∧ (∀ x ∈ Z, h x = 0) ∧ (∀ x, 0 < h x → x ∈ D) ∧ Disjoint D Z ∧
+        νρ.real D ≤ (1 / 2) ^ (k + 4)) := by
+    intro Z M k
+    by_cases hZ : IsClosed Z ∧ νρ.real Z ≤ 1 / 8
+    · obtain ⟨n, hn, h, D, hD⟩ := extraction_step ψ μ hμreg hrep' hμ1 P hPcard hPdis
+        (WeakDual.toStrongDual ρ) hρ' νρ hνreg hνrep' hν1 hZ.1 hZ.2 M k
+      exact ⟨n, h, D, fun _ => ⟨hn, hD⟩⟩
+    · exact ⟨0, 0, ∅, fun h => absurd h hZ⟩
+  exact iterate_extraction ψ νρ step
 
 end TauCeti
