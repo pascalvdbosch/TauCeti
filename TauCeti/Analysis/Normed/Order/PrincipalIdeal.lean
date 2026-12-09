@@ -249,6 +249,40 @@ theorem norm_sup {v w : PrincipalOrderIdeal u} (hv : 0 ≤ v) (hw : 0 ≤ w) :
       rw [abs_of_nonneg hw, abs_of_nonneg (hw.trans le_sup_right)]
       exact le_sup_right)
 
+/-- The continuous linear inclusion of the principal ideal into its ambient lattice. -/
+noncomputable def inclusion : PrincipalOrderIdeal u →L[ℝ] E :=
+  LinearMap.mkContinuous
+    { toFun := val
+      map_add' := val_add
+      map_smul' := val_smul } ‖u‖ fun v ↦ by
+    simpa only [LinearMap.coe_mk, AddHom.coe_mk, mul_comm ‖u‖ ‖v‖] using v.norm_val_le
+
+@[simp] theorem inclusion_apply (v : PrincipalOrderIdeal u) :
+    (inclusion : PrincipalOrderIdeal u →L[ℝ] E) v = v.val := by
+  rw [inclusion, LinearMap.mkContinuous_apply]
+  rfl
+
+/-- The inclusion maps each positive order interval onto the corresponding ambient interval. -/
+theorem image_inclusion_Icc (v : PrincipalOrderIdeal u) :
+    inclusion '' Set.Icc 0 v = Set.Icc 0 v.val := by
+  ext x
+  constructor
+  · rintro ⟨y, hy, rfl⟩
+    rw [inclusion_apply]
+    exact ⟨by simpa only [val_zero] using val_le_val.2 hy.1, val_le_val.2 hy.2⟩
+  · intro hx
+    obtain ⟨r, hr⟩ := v.mem
+    have hmem : x ∈ principalOrderIdealSubmodule u :=
+      ⟨r, (abs_of_nonneg hx.1).trans_le (hx.2.trans ((le_abs_self _).trans hr))⟩
+    refine ⟨mk x hmem, ⟨?_, ?_⟩, by rw [inclusion_apply, val_mk]⟩
+    · exact val_le_val.1 (by simpa only [val_zero, val_mk] using hx.1)
+    · exact val_le_val.1 (by simpa only [val_mk] using hx.2)
+
+/-- A nonzero generator is an order unit for the principal ideal's norm. -/
+theorem isOrderUnitNorm (hu : u ≠ 0) : IsOrderUnitNorm (unit : PrincipalOrderIdeal u) :=
+  isArchimedeanOrderUnit.isOrderUnitNorm (fun h ↦ hu (by
+    simpa only [val_unit, val_zero] using congrArg val h))
+
 instance [CompleteSpace E] : CompleteSpace (PrincipalOrderIdeal u) := by
   refine Metric.complete_of_cauchySeq_tendsto fun v hv ↦ ?_
   have hLip : LipschitzWith ‖u‖₊ (val : PrincipalOrderIdeal u → E) :=
