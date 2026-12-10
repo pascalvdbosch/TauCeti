@@ -6,7 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.Analysis.Normed.Order.OrderedDual
-import TauCeti.Analysis.Normed.Order.PhillipsLemma
+import TauCeti.MeasureTheory.Measure.AddContent.Phillips
 import Mathlib.Analysis.SpecificLimits.Normed
 import Mathlib.Topology.Algebra.InfiniteSum.Module
 import Mathlib.Tactic.Linarith
@@ -242,9 +242,12 @@ theorem eventually_abs_lt_of_cip (hCI : HasCountableInterpolation E) {f : ℕ �
     calc ‖b i (u S)‖ ≤ ‖b i‖ * ‖u S‖ := (OrderedDual.toStrongDual (b i)).le_opNorm _
       _ ≤ M * ‖x‖ := mul_le_mul (hbM i) (norm_le_norm_of_le_of_nonneg (hux S) (hu0 S))
         (norm_nonneg _) hM0
-  have hlim := phillips_diag (fun i S => b i (u S)) (fun i => by
-    rw [IsFinAdd]
-    exact fun S T hST => hadd S T hST i) hbound fun S => hbw (u S)
+  let ν (i : ℕ) : MeasureTheory.AddContent ℝ (univ : Set (Set ℕ)) :=
+    MeasureTheory.isSetRing_univ.addContent_of_union (fun S => b i (u S))
+      (by have h := hadd ∅ ∅ (disjoint_empty _) i; rw [union_empty] at h; linarith)
+      (fun {_ _} _ _ h => hadd _ _ h i)
+  have hlim := phillips_diag ν hbound fun S => hbw (u S)
+  change Tendsto (fun m => b m (u {m})) atTop (𝓝 0) at hlim
   simp only [hsing] at hlim
   have := (hlim.abs.eventually (gt_mem_nhds (show |(0 : ℝ)| < γ by rw [abs_zero]; exact hγ))).exists
   obtain ⟨i, hi⟩ := this
