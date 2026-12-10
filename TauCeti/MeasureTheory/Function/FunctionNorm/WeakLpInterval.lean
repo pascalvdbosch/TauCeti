@@ -9,7 +9,7 @@ public import TauCeti.MeasureTheory.Function.FunctionNorm.WeakLp
 public import TauCeti.MeasureTheory.Function.FunctionNorm.Grothendieck
 import TauCeti.MeasureTheory.Function.FunctionNorm.MarcinkiewiczDisjoint
 import TauCeti.MeasureTheory.Function.FunctionNorm.MarcinkiewiczTransport
-import TauCeti.MeasureTheory.Function.DecreasingRearrangement.BandGluing
+import TauCeti.MeasureTheory.Function.DecreasingRearrangement.Band.Gluing
 import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 import Mathlib.Tactic

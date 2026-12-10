@@ -7,7 +7,7 @@ module
 
 public import TauCeti.MeasureTheory.Function.FunctionNorm.WeakLpInterval
 public import TauCeti.MeasureTheory.Function.FunctionNorm.MarcinkiewiczTransport
-import TauCeti.MeasureTheory.Function.DecreasingRearrangement.BandGluing
+import TauCeti.MeasureTheory.Function.DecreasingRearrangement.Band.Gluing
 
 /-!
 # Weak Lebesgue spaces over atomless standard Borel measures
