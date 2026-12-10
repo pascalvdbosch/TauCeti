@@ -42,7 +42,7 @@ variable {E : Type*} [SeminormedAddCommGroup E] [Lattice E] [NormedSpace ℝ E]
 
 /-- Two positive continuous functionals have zero Riesz–Kantorovich infimum if their values
 on complementary positive parts of each positive vector have arbitrarily small sum. -/
-def PositiveFunctionalDisjoint (f g : E →P[ℝ] ℝ) : Prop :=
+@[expose] def PositiveFunctionalDisjoint (f g : E →P[ℝ] ℝ) : Prop :=
   ∀ u : E, 0 ≤ u → ∀ ε > 0, ∃ x ∈ Set.Icc (0 : E) u, f x + g (u - x) < ε
 
 /-- The Riesz–Kantorovich infimum formula at a positive vector. -/
