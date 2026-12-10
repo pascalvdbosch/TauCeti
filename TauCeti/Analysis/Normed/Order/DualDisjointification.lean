@@ -37,7 +37,9 @@ universe u
 variable {E : Type u} [NormedAddCommGroup E] [Lattice E] [IsOrderedAddMonoid E]
   [NormedSpace ℝ E]
 
-private theorem exists_compact_interval_representation [HasSolidNorm E] [PosSMulMono ℝ E]
+/-- A nonzero positive vector generates an order interval represented by continuous functions on
+a compact Hausdorff space, via a positive linear lattice homomorphism. -/
+theorem exists_compact_interval_representation [HasSolidNorm E] [PosSMulMono ℝ E]
     [CompleteSpace E] {u₀ : E} (hu₀ : 0 ≤ u₀) (hu : u₀ ≠ 0) :
     ∃ (K : Type u) (_ : TopologicalSpace K) (_ : CompactSpace K) (_ : T2Space K)
       (T : C(K, ℝ) →L[ℝ] E), Monotone T ∧ T 1 = u₀ ∧

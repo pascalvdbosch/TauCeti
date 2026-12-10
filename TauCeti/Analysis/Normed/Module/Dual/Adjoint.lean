@@ -14,6 +14,8 @@ public import TauCeti.LinearAlgebra.Dual.Annihilator
 import Mathlib.Analysis.Normed.Module.DoubleDual
 import TauCeti.Analysis.LocallyConvex.Transpose
 import TauCeti.Analysis.Normed.Operator.Basic
+import TauCeti.Analysis.Normed.Operator.RingOpNorm.OpenMapping
+import TauCeti.Analysis.Normed.Operator.Extend
 import TauCeti.Analysis.Normed.Module.Annihilator
 import TauCeti.Analysis.Normed.Module.Dual.Basic
 
@@ -54,6 +56,8 @@ into `ℓ²` has dense proper range, while its adjoint is surjective.
 * `ContinuousLinearMap.injective_precomp_iff_denseRange`: `T*` is injective iff `T` has dense
   range.
 * `ContinuousLinearMap.ker_eq_orthogonalBilin_range_precomp`: `ker T = (range T*)_⊥`.
+* `ContinuousLinearMap.exists_norm_le_mul_norm_precomp_of_isOpenMap`: the adjoint of an open
+  continuous linear map is bounded below.
 * `ContinuousLinearMap.surjective_of_norm_le_norm_comp`: a map whose adjoint is bounded below
   is surjective.
 * `ContinuousLinearMap.isClosed_range_precomp_iff`: the closed-range theorem.
@@ -120,6 +124,40 @@ theorem topologicalClosure_range_eq_orthogonalBilin_ker_precomp
   symm
   exact T.range.orthogonalBilin_orthogonalBilin_topDualPairing_eq_topologicalClosure
 
+/-- The adjoint is bounded below if the induced map to the separated target is open. -/
+theorem exists_norm_le_mul_norm_precomp_of_isOpenMap_separationQuotient
+    [NontriviallyNormedField 𝕜]
+    [SeminormedAddCommGroup E] [NormedSpace 𝕜 E]
+    [SeminormedAddCommGroup F] [NormedSpace 𝕜 F]
+    (T : E →L[𝕜] F) (hT : IsOpenMap ((SeparationQuotient.mkCLM 𝕜 F).comp T)) :
+    ∃ C : ℝ≥0, 0 < C ∧ ∀ v : StrongDual 𝕜 F, ‖v‖ ≤ C * ‖T.precomp 𝕜 v‖ := by
+  let Q := SeparationQuotient.mkCLM 𝕜 F
+  obtain ⟨C, hC, hpre⟩ := (Q.comp T).toLinearMap.exists_preimage_norm_le_of_isOpenMap hT
+  refine ⟨⟨C, hC.le⟩, hC, fun v ↦ ?_⟩
+  refine v.opNorm_le_bound (mul_nonneg hC.le (norm_nonneg _)) fun y ↦ ?_
+  obtain ⟨x, hxy, hx⟩ := hpre (Q y)
+  have hsep : SeparationQuotient.mk (T x) = SeparationQuotient.mk y := hxy
+  have heval : v (T x) = v y :=
+    ((SeparationQuotient.mk_eq_mk.1 hsep).map v.continuous).eq
+  have hx' : ‖x‖ ≤ C * ‖y‖ := by simpa [Q, SeparationQuotient.norm_mk] using hx
+  calc ‖v y‖ = ‖T.precomp 𝕜 v x‖ := by
+          rw [precomp_apply, comp_apply, heval]
+    _ ≤ ‖T.precomp 𝕜 v‖ * ‖x‖ := (T.precomp 𝕜 v).le_opNorm x
+    _ ≤ C * ‖T.precomp 𝕜 v‖ * ‖y‖ := by
+      rw [mul_comm C, mul_assoc]
+      exact mul_le_mul_of_nonneg_left hx' (norm_nonneg _)
+
+/-- The adjoint of an open continuous linear map is bounded below. -/
+theorem exists_norm_le_mul_norm_precomp_of_isOpenMap
+    [NontriviallyNormedField 𝕜]
+    [SeminormedAddCommGroup E] [NormedSpace 𝕜 E]
+    [SeminormedAddCommGroup F] [NormedSpace 𝕜 F]
+    (T : E →L[𝕜] F) (hT : IsOpenMap T) :
+    ∃ C > 0, ∀ v : StrongDual 𝕜 F, ‖v‖ ≤ C * ‖T.precomp 𝕜 v‖ := by
+  obtain ⟨C, hC, hbound⟩ := T.exists_norm_le_mul_norm_precomp_of_isOpenMap_separationQuotient
+    (SeparationQuotient.isOpenMap_mk.comp hT)
+  exact ⟨C, hC, hbound⟩
+
 section HahnBanach
 
 variable [NontriviallyNormedField 𝕜] [IsRCLikeNormedField 𝕜]
@@ -137,6 +175,34 @@ theorem isClosed_range_precomp_of_isClosed_range (T : E →L[𝕜] F)
   exact isClosed_ker _
 
 end HahnBanach
+
+section BoundedBelow
+
+variable [NontriviallyNormedField 𝕜] [IsRCLikeNormedField 𝕜] [SeminormedAddCommGroup E]
+  [NormedSpace 𝕜 E] [SeminormedAddCommGroup F] [NormedSpace 𝕜 F]
+
+/-- **Lifting functionals along a map that is bounded below.** If `‖x‖ ≤ K * ‖T x‖` for all `x`,
+then every continuous functional `φ` on `E` factors as `ψ ∘ T` through a continuous functional
+`ψ` on `F` with `‖ψ‖ ≤ K * ‖φ‖`. Thus the adjoint `precomp 𝕜 T` is onto, and every functional
+has a preimage of norm at most `K` times its own. -/
+theorem exists_comp_eq_of_norm_le_mul_norm (T : E →L[𝕜] F) {K : ℝ≥0}
+    (hT : ∀ x, ‖x‖ ≤ K * ‖T x‖) (φ : StrongDual 𝕜 E) :
+    ∃ ψ : StrongDual 𝕜 F, ψ.comp T = φ ∧ ‖ψ‖ ≤ K * ‖φ‖ := by
+  obtain ⟨ψ, hψ, hnorm⟩ := LinearMap.exists_comp_eq_of_norm_le (φ : E →ₗ[𝕜] 𝕜) (T : E →ₗ[𝕜] F)
+    (by positivity : (0 : ℝ) ≤ K * ‖φ‖) fun x ↦
+      calc ‖φ x‖ ≤ ‖φ‖ * ‖x‖ := φ.le_opNorm x
+        _ ≤ ‖φ‖ * (K * ‖T x‖) := by gcongr; exact hT x
+        _ = K * ‖φ‖ * ‖T x‖ := by ring
+  exact ⟨ψ, ext fun x ↦ LinearMap.congr_fun hψ x, hnorm⟩
+
+/-- A map that is bounded below, `‖x‖ ≤ K * ‖T x‖` for all `x`, has surjective adjoint. -/
+theorem surjective_precomp_of_norm_le_mul_norm (T : E →L[𝕜] F) {K : ℝ≥0}
+    (hT : ∀ x, ‖x‖ ≤ K * ‖T x‖) :
+    Surjective (precomp 𝕜 T : StrongDual 𝕜 F →L[𝕜] StrongDual 𝕜 E) := fun φ ↦
+  let ⟨ψ, hψ, _⟩ := T.exists_comp_eq_of_norm_le_mul_norm hT φ
+  ⟨ψ, by rw [precomp_apply, hψ]⟩
+
+end BoundedBelow
 
 section RCLike
 

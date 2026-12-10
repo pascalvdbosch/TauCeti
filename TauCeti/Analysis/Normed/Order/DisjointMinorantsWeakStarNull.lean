@@ -29,7 +29,7 @@ variable {E : Type*} [NormedAddCommGroup E] [Lattice E] [IsOrderedAddMonoid E] [
 
 omit [HasSolidNorm E] [NormedSpace ℝ E] in
 /-- A finite sum of pairwise disjoint positive elements below `z` is below `z`. -/
-private theorem sum_range_le_of_disjoint {g : ℕ → E} (hg : ∀ i, 0 ≤ g i)
+theorem sum_range_le_of_disjoint {g : ℕ → E} (hg : ∀ i, 0 ≤ g i)
     (hdis : ∀ i j, i ≠ j → g i ⊓ g j = 0) {z : E} (hz : ∀ i, g i ≤ z) (J : ℕ) :
     ∑ i ∈ range J, g i ≤ z := by
   have key : ∀ J, ∑ i ∈ range J, g i ≤ z ∧ ∀ k, J ≤ k → (∑ i ∈ range J, g i) ⊓ g k = 0 := by

@@ -5,7 +5,10 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import TauCeti.Analysis.Normed.Module.Dual.Grothendieck
 public import TauCeti.Analysis.Normed.Order.UniformBidualApproximation
+import TauCeti.Analysis.Normed.Order.ContinuousMapDualDisjointCriterion
+import TauCeti.Analysis.Normed.Order.DoddsReduction
 import Mathlib.Analysis.Normed.Operator.BanachSteinhaus
 
 /-!
@@ -76,5 +79,29 @@ theorem tendsto_bidual_apply_of_tendsto_dominated
   have := (key Ψ⁺ (posPart_nonneg _)).sub (key Ψ⁻ (negPart_nonneg _))
   simp only [← OrderedDual.sub_apply, posPart_sub_negPart, sub_zero] at this
   exact this
+
+/-- **Kühn's criterion** (Theorem 2.21 in Pascal van den Bosch's thesis). For a real Banach
+lattice with countable interpolation and sequentially order-continuous dual norm, the
+Grothendieck property is equivalent to its restriction to positive disjoint sequences. -/
+theorem isGrothendieck_iff_disjointPosGrothendieck
+    {E : Type*} [NormedAddCommGroup E] [Lattice E] [IsOrderedAddMonoid E] [HasSolidNorm E]
+    [NormedSpace ℝ E] [CompleteSpace E] [PosSMulMono ℝ E]
+    (hCI : HasCountableInterpolation E) (hOC : HasSequentiallyOrderContinuousDualNorm E) :
+    IsGrothendieck ℝ E ↔ DisjointPosGrothendieck E := by
+  rw [isGrothendieck_iff_forall_eval_tendsto_zero]
+  constructor
+  · intro h d _ _ hd Ψ
+    exact h (fun n => (d n).toStrongDual) hd Ψ.toStrongDual
+  · intro hH f hf Φ
+    apply tendsto_bidual_apply_of_tendsto_dominated hCI hOC hH hf _
+      (OrderedDual.ofStrongDual Φ)
+    intro x hx Ψ hΨ
+    obtain ⟨M, hM⟩ : ∃ M, ∀ n, ‖f n‖ ≤ M := by
+      refine banach_steinhaus fun y => ?_
+      obtain ⟨C, hC⟩ := isBounded_iff_forall_norm_le.1
+        (Metric.isBounded_range_of_tendsto _ (hf y))
+      exact ⟨C, fun n => hC _ ⟨n, rfl⟩⟩
+    exact tendsto_bidual_apply_of_continuousMap_disjoint_tests hCI
+      (fun _ _ _ _ => tendsto_weak_of_continuousMap_disjoint_tests) hM hf hx Ψ hΨ
 
 end TauCeti
