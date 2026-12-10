@@ -6,7 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.MeasureTheory.Function.FunctionNorm.Marcinkiewicz
-import TauCeti.MeasureTheory.Function.DecreasingRearrangement.Disjoint
+import TauCeti.MeasureTheory.Function.DecreasingRearrangement.Disjoint.Basic
 import Mathlib.Analysis.Convex.SpecificFunctions.Pow
 import Mathlib.Tactic.Linarith
 
