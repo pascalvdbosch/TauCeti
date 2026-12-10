@@ -39,7 +39,7 @@ variable (E : Type*) [NormedAddCommGroup E] [Lattice E] [NormedSpace ℝ E]
 
 /-- Every decreasing weak-star null sequence of positive functionals is norm null.
 The order on functionals is tested on nonnegative elements of the domain. -/
-def HasSequentiallyOrderContinuousDualNorm : Prop :=
+@[expose] def HasSequentiallyOrderContinuousDualNorm : Prop :=
   ∀ f : ℕ → StrongDual ℝ E, (∀ n, Monotone (f n)) →
     (∀ n x, 0 ≤ x → f (n + 1) x ≤ f n x) →
     (∀ x, 0 ≤ x → Tendsto (fun n ↦ f n x) atTop (𝓝 0)) →

@@ -88,6 +88,22 @@ theorem le_def {f g : OrderedDual E} : f ≤ g ↔ ∀ x, 0 ≤ x → f x ≤ g 
 theorem nonneg_iff {f : OrderedDual E} : 0 ≤ f ↔ ∀ x, 0 ≤ x → 0 ≤ f x := by
   simp only [le_def, zero_apply]
 
+theorem apply_mono {φ : OrderedDual E} (hφ : 0 ≤ φ) {a b : E} (h : a ≤ b) : φ a ≤ φ b := by
+  have := nonneg_iff.1 hφ (b - a) (sub_nonneg.2 h)
+  rw [map_sub] at this
+  exact sub_nonneg.1 this
+
+theorem apply_nonneg {φ : OrderedDual E} (hφ : 0 ≤ φ) {a : E} (h : 0 ≤ a) : 0 ≤ φ a := by
+  simpa using apply_mono hφ h
+
+instance instPosSMulMono : PosSMulMono ℝ (OrderedDual E) where
+  smul_le_smul_of_nonneg_left c hc f g hfg := le_def.2 fun x hx => by
+    simpa only [smul_apply] using mul_le_mul_of_nonneg_left (le_def.1 hfg x hx) hc
+
+instance instSMulPosMono : SMulPosMono ℝ (OrderedDual E) where
+  smul_le_smul_of_nonneg_right f hf a b hab := le_def.2 fun x hx => by
+    simpa only [smul_apply] using mul_le_mul_of_nonneg_right hab (apply_nonneg hf hx)
+
 variable [HasSolidNorm E]
 
 /-- The positive part as a continuous functional. -/
