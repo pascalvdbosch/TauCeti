@@ -5,7 +5,8 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.Analysis.Normed.Order.FiniteDisjointNorming
+public import Mathlib.Topology.Algebra.Module.ContinuousLinearMap.Positive
+import TauCeti.Algebra.Order.Module.FiniteDisjointNorming
 public import TauCeti.MeasureTheory.Integral.RieszMarkovKakutani.Compact
 import TauCeti.Analysis.Normed.Order.StateSpace
 import Mathlib.Order.Filter.Ultrafilter.Basic
@@ -281,7 +282,7 @@ private theorem extraction_step (ψ : ℕ → C(X, ℝ) →P[ℝ] ℝ)
   obtain ⟨w, hw0, hw01, hψw⟩ := exists_urysohn_norming_off_closed ψ μ hμreg hrep hμ1 e hZ heZ
   have hwnn : (0 : C(X, ℝ)) ≤ w := fun x ↦ (hw01 x).1
   obtain ⟨v, hv0w, hvdis, hvψ⟩ :=
-    exists_disjoint_norming_of_forall_exists_complement (fun t ↦ ψ (e t)) hwnn
+    exists_disjoint_norming_of_forall_exists_complement (fun t ↦ (ψ (e t)).toPositiveLinearMap) hwnn
       (by norm_num : (0 : ℝ) < 1 / 16) fun s t hst ↦
         hPdis j _ (heS s) _ (heS t) (fun h ↦ hst (e.injective h)) w hwnn
   obtain ⟨t, ht⟩ := exists_small_superlevel hL v hvdis νρ hν1
