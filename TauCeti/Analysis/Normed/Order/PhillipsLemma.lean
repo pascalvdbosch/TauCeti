@@ -11,13 +11,16 @@ import Mathlib.Order.Filter.AtTopBot.CountablyGenerated
 import Mathlib.Data.Set.Finite.Lattice
 import Mathlib.Data.Nat.Nth
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import Mathlib.Tactic
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Push
+import Mathlib.Tactic.Ring
 
 /-!
 # Rosenthal's lemma and Phillips' lemma
 
-Tools for Grothendieck's theorem (thesis Theorem 1.31). Set functions on `𝒫(ℕ)` are given as
-maps `Set ℕ → ℝ` that are additive on disjoint sets.
+The diagonal form of Phillips' lemma is used in the countable interpolation step of
+Kühn's theorem. Set functions on `𝒫(ℕ)` are maps `Set ℕ → ℝ` additive on disjoint sets.
 
 * `rosenthal_lemma`: for uniformly bounded nonnegative finitely additive `μₙ` and `ε > 0`, every
   infinite set (given as a strictly increasing sequence) contains an infinite `M` with
@@ -26,6 +29,8 @@ maps `Set ℕ → ℝ` that are additive on disjoint sets.
   it is nonnegative and finitely additive, and `|λ(A)| ≤ P_λ(A) + P_{-λ}(A)`.
 * `phillips_diag`: if bounded finitely additive `νₘ` satisfy `νₘ(S) → 0` for every `S ⊆ ℕ`, then
   `νₘ({m}) → 0` (the diagonal form of Phillips' lemma).
+
+Adapted from the Apache-2.0 Lean formalization accompanying Pascal van den Bosch's thesis.
 -/
 
 public section
@@ -75,10 +80,10 @@ variable {μ : ℕ → Set ℕ → ℝ} (hadd : ∀ n, IsFinAdd (μ n)) (hpos : 
   {C : ℝ} (hC : ∀ n, μ n univ ≤ C)
 include hadd hpos hC
 
-/-- One step of Rosenthal's construction. -/
-private theorem rosenthal_step (e : ℕ → ℕ) (he : StrictMono e) {η ε : ℝ} (hη : 0 < η) (hε : 0 < ε) :
-    ∃ c, c ∈ range e ∧ ∃ e' : ℕ → ℕ, StrictMono e' ∧ range e' ⊆ range e ∧ (∀ k, c < e' k) ∧
-      (∀ k, μ (e' k) {c} < η) ∧ μ c (range e') < ε := by
+/-- There is a candidate singleton on which an infinite subsequence has small mass. -/
+private theorem exists_small_singleton_subseq (e : ℕ → ℕ) (he : StrictMono e) {η : ℝ} (hη : 0 < η) :
+    ∃ c ∈ range e, ∃ a : ℕ → ℕ, StrictMono a ∧ range a ⊆ range e ∧
+      (∀ k, c < a k) ∧ (∀ k, μ (a k) {c} < η) := by
   classical
   have hC0 : 0 ≤ C := (hpos 0 univ).trans (hC 0)
   -- `L` candidates; each `n` is small on one of them
@@ -114,6 +119,18 @@ private theorem rosenthal_step (e : ℕ → ℕ) (he : StrictMono e) {η ε : �
     omega
   have hamem : ∀ i, g (a i) = l := fun i => Nat.nth_mem_of_infinite hinf i
   have hac : ∀ i, c < a i := fun i => he (by have := l.isLt; omega)
+  refine ⟨c, ⟨l, rfl⟩, a, ha, ?_, hac, fun i => ?_⟩
+  · rintro _ ⟨i, rfl⟩
+    exact ⟨_, rfl⟩
+  · have := hg (a i)
+    rwa [hamem] at this
+
+/-- Thin a sequence by taking one of finitely many disjoint interleavings. -/
+private theorem exists_small_mass_subseq (c : ℕ) (a : ℕ → ℕ) (ha : StrictMono a)
+    {ε : ℝ} (hε : 0 < ε) :
+    ∃ k : ℕ → ℕ, StrictMono k ∧ μ c (range (a ∘ k)) < ε := by
+  classical
+  have hC0 : 0 ≤ C := (hpos c univ).trans (hC c)
   -- split `a` into `K` interleaved pieces; one has small `μ c`
   obtain ⟨K, hK⟩ := exists_nat_gt (2 * C / ε)
   have hK0 : 0 < K := by
@@ -144,11 +161,55 @@ private theorem rosenthal_step (e : ℕ → ℕ) (he : StrictMono e) {η ε : �
     have : 2 * C < K * ε := by rwa [div_lt_iff₀ hε] at hK
     nlinarith
   obtain ⟨r, _, hrsmall⟩ := hexists
-  refine ⟨c, ⟨l, rfl⟩, fun i => a (K * i + r), ha.comp fun i j h => by
-      have : K * i < K * j := Nat.mul_lt_mul_of_pos_left h hK0
-      omega, ?_, fun k => hac _, fun k => ?_, hrsmall⟩
-  · rintro _ ⟨i, rfl⟩; exact ⟨_, rfl⟩
-  · have := hg (a (K * k + r)); rwa [hamem] at this
+  refine ⟨fun i => K * i + r, fun i j h => ?_, hrsmall⟩
+  exact Nat.add_lt_add_right (Nat.mul_lt_mul_of_pos_left h hK0) r
+
+/-- One step of Rosenthal's construction. -/
+private theorem rosenthal_step (e : ℕ → ℕ) (he : StrictMono e) {η ε : ℝ} (hη : 0 < η) (hε : 0 < ε) :
+    ∃ c, c ∈ range e ∧ ∃ e' : ℕ → ℕ, StrictMono e' ∧ range e' ⊆ range e ∧ (∀ k, c < e' k) ∧
+      (∀ k, μ (e' k) {c} < η) ∧ μ c (range e') < ε := by
+  obtain ⟨c, hc, a, ha, hmem, hgt, hη'⟩ := exists_small_singleton_subseq hadd hpos hC e he hη
+  obtain ⟨k, hk, hε'⟩ := exists_small_mass_subseq hadd hpos hC c a ha hε
+  refine ⟨c, hc, a ∘ k, ha.comp hk, ?_, fun i => hgt (k i), fun i => hη' (k i), hε'⟩
+  rintro _ ⟨i, rfl⟩
+  exact hmem ⟨k i, rfl⟩
+
+omit hpos hC in
+private theorem mass_range_diff_singleton_lt (n : ℕ → ℕ) (hmono : StrictMono n) (i : ℕ)
+    {ε : ℝ} (hε : 0 < ε) (hsmall : ∀ j < i, μ (n i) {n j} < ε / 2 ^ (j + 2))
+    (hlate : μ (n i) (range n ∩ Ioi (n i)) < ε / 2) :
+    μ (n i) (range n \ {n i}) < ε := by
+  -- split `M \ {n i}` into earlier and later points
+  have hsplit : range n \ {n i} = (⋃ j ∈ Finset.range i, {n j}) ∪ (range n ∩ Ioi (n i)) := by
+    ext x
+    simp only [Set.mem_sdiff, Set.mem_range, Set.mem_singleton_iff, Set.mem_union, Set.mem_iUnion,
+      Finset.mem_range, Set.mem_inter_iff, Set.mem_Ioi, exists_prop]
+    constructor
+    · rintro ⟨⟨j, rfl⟩, hj⟩
+      rcases lt_trichotomy j i with h | h | h
+      · exact Or.inl ⟨j, h, rfl⟩
+      · exact absurd (by rw [h]) hj
+      · exact Or.inr ⟨⟨j, rfl⟩, hmono h⟩
+    · rintro (⟨j, hj, rfl⟩ | ⟨⟨j, rfl⟩, hj⟩)
+      · exact ⟨⟨j, rfl⟩, (hmono hj).ne⟩
+      · exact ⟨⟨j, rfl⟩, hj.ne'⟩
+  have hdisj : Disjoint (⋃ j ∈ Finset.range i, ({n j} : Set ℕ)) (range n ∩ Ioi (n i)) := by
+    rw [Set.disjoint_iUnion₂_left]
+    intro j hj
+    rw [Set.disjoint_singleton_left]
+    rintro ⟨-, h⟩
+    exact absurd (hmono (Finset.mem_range.1 hj)) (not_lt.2 (le_of_lt h))
+  rw [hsplit, hadd (n i) _ _ hdisj, (hadd (n i)).biUnion_range (fun j => {n j}) (fun j k hjk => by
+    simp only [Set.disjoint_singleton]; exact hmono.injective.ne hjk)]
+  have hsum : ∑ j ∈ Finset.range i, μ (n i) {n j} ≤ ε / 2 := by
+    calc ∑ j ∈ Finset.range i, μ (n i) {n j} ≤ ∑ j ∈ Finset.range i, ε / 2 ^ (j + 2) :=
+          Finset.sum_le_sum fun j hj => (hsmall j (Finset.mem_range.1 hj)).le
+      _ = ε / 4 * ∑ j ∈ Finset.range i, (1 / 2 : ℝ) ^ j := by
+          rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun j _ => ?_
+          rw [one_div_pow, pow_add]; ring
+      _ ≤ ε / 4 * 2 := by gcongr; exact sum_geometric_two_le _
+      _ = ε / 2 := by ring
+  linarith
 
 /-- **Rosenthal's lemma.** -/
 theorem rosenthal_lemma (N₀ : ℕ → ℕ) (hN₀ : StrictMono N₀) {ε : ℝ} (hε : 0 < ε) :
@@ -183,42 +244,12 @@ theorem rosenthal_lemma (N₀ : ℕ → ℕ) (hN₀ : StrictMono N₀) {ε : ℝ
   have hmono : StrictMono n := fun i j h => hgt' i j h
   refine ⟨n, hmono, fun x ⟨i, hi⟩ => by
     rw [← hi]; exact hsub' 0 i (Nat.zero_le _) (hnE i), fun i => ?_⟩
-  -- split `M \ {n i}` into earlier and later points
-  have hsplit : range n \ {n i} = (⋃ j ∈ Finset.range i, {n j}) ∪ (range n ∩ Ioi (n i)) := by
-    ext x
-    simp only [Set.mem_sdiff, Set.mem_range, Set.mem_singleton_iff, Set.mem_union, Set.mem_iUnion,
-      Finset.mem_range, Set.mem_inter_iff, Set.mem_Ioi, exists_prop]
-    constructor
-    · rintro ⟨⟨j, rfl⟩, hj⟩
-      rcases lt_trichotomy j i with h | h | h
-      · exact Or.inl ⟨j, h, rfl⟩
-      · exact absurd (by rw [h]) hj
-      · exact Or.inr ⟨⟨j, rfl⟩, hmono h⟩
-    · rintro (⟨j, hj, rfl⟩ | ⟨⟨j, rfl⟩, hj⟩)
-      · exact ⟨⟨j, rfl⟩, (hmono hj).ne⟩
-      · exact ⟨⟨j, rfl⟩, hj.ne'⟩
-  have hdisj : Disjoint (⋃ j ∈ Finset.range i, ({n j} : Set ℕ)) (range n ∩ Ioi (n i)) := by
-    rw [Set.disjoint_iUnion₂_left]
-    intro j hj
-    rw [Set.disjoint_singleton_left]
-    rintro ⟨-, h⟩
-    exact absurd (hmono (Finset.mem_range.1 hj)) (not_lt.2 (le_of_lt h))
-  rw [hsplit, hadd (n i) _ _ hdisj, (hadd (n i)).biUnion_range (fun j => {n j}) (fun j k hjk => by
-    simp only [Set.disjoint_singleton]; exact hmono.injective.ne hjk)]
   -- earlier points: each is small
   have hearly : ∀ j < i, μ (n i) {n j} < ε / 2 ^ (j + 2) := by
     intro j hj
     obtain ⟨k, hk⟩ := hlater j i hj
     rw [hE] at hk
     rw [← hk]; exact hη j (E j) k
-  have hsum : ∑ j ∈ Finset.range i, μ (n i) {n j} ≤ ε / 2 := by
-    calc ∑ j ∈ Finset.range i, μ (n i) {n j} ≤ ∑ j ∈ Finset.range i, ε / 2 ^ (j + 2) :=
-          Finset.sum_le_sum fun j hj => (hearly j (Finset.mem_range.1 hj)).le
-      _ = ε / 4 * ∑ j ∈ Finset.range i, (1 / 2 : ℝ) ^ j := by
-          rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun j _ => ?_
-          rw [one_div_pow, pow_add]; ring
-      _ ≤ ε / 4 * 2 := by gcongr; exact sum_geometric_two_le _
-      _ = ε / 2 := by ring
   -- later points: inside the set chosen at step `i`
   have hlate : μ (n i) (range n ∩ Ioi (n i)) < ε / 2 := by
     refine lt_of_le_of_lt ((hadd (n i)).mono (hpos (n i)) ?_) (hfwd i (E i))
@@ -226,7 +257,7 @@ theorem rosenthal_lemma (N₀ : ℕ → ℕ) (hN₀ : StrictMono N₀) {ε : ℝ
     have hij : i < j := hmono.lt_iff_lt.1 hj
     have := hlater i j hij
     rwa [hE] at this
-  linarith
+  exact mass_range_diff_singleton_lt hadd n hmono i hε hearly hlate
 
 end Rosenthal
 
