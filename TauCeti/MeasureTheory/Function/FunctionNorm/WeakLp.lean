@@ -25,7 +25,7 @@ namespace TauCeti.WeakLp
 
 variable {α : Type*} [MeasurableSpace α] {μ : Measure α} {p : ℝ}
 
-private theorem marcinkiewicz_eNormOf_eq (u : WeakLp ℝ p μ) :
+theorem marcinkiewicz_eNormOf_eq (u : WeakLp ℝ p μ) :
     (FunctionNorm.marcinkiewicz μ (fun t => t ^ (1 - p⁻¹))).eNormOf (toAEEqFun u) = ‖u‖ₑ := by
   rw [eNorm_eq_iSup_lintegral, FunctionNorm.eNormOf_def, FunctionNorm.marcinkiewicz_apply]
   refine iSup_congr fun t => iSup_congr fun ht => ?_
@@ -34,7 +34,7 @@ private theorem marcinkiewicz_eNormOf_eq (u : WeakLp ℝ p μ) :
     ← Real.rpow_neg ht.le, neg_sub, mul_comm]
   rfl
 
-private theorem memLorentz_of_mem_marcinkiewicz (hp : 1 < p)
+theorem memLorentz_of_mem_marcinkiewicz (hp : 1 < p)
     (u : (FunctionNorm.marcinkiewicz μ (fun t => t ^ (1 - p⁻¹))).space) :
     MemLorentz (u.val : α → ℝ) (ENNReal.ofReal p) ∞ μ := by
   let ρ := FunctionNorm.marcinkiewicz μ (fun t => t ^ (1 - p⁻¹))
@@ -60,7 +60,7 @@ private theorem memLorentz_of_mem_marcinkiewicz (hp : 1 < p)
     mul_le_mul_left h (ENNReal.ofReal (t ^ (1 - p⁻¹)))⁻¹
 
 /-- For `1 < p`, weak `Lᵖ` is linearly isometric to the power Marcinkiewicz space. -/
-def linearIsometryEquivMarcinkiewicz (hp : 1 < p) :
+@[expose] def linearIsometryEquivMarcinkiewicz (hp : 1 < p) :
     WeakLp ℝ p μ ≃ₗᵢ[ℝ] (FunctionNorm.marcinkiewicz μ (fun t => t ^ (1 - p⁻¹))).space := by
   let ρ := FunctionNorm.marcinkiewicz μ (fun t => t ^ (1 - p⁻¹))
   let T : WeakLp ℝ p μ →ₗ[ℝ] ρ.space := toAEEqFun.codRestrict ρ.space fun u => by
@@ -78,5 +78,9 @@ def linearIsometryEquivMarcinkiewicz (hp : 1 < p) :
   have he : ENNReal.ofReal ‖T u‖ = ENNReal.ofReal ‖u‖ := by
     rw [FunctionNorm.ofReal_norm_eq_eNormOf, hT, marcinkiewicz_eNormOf_eq, ofReal_norm]
   simpa only [ENNReal.toReal_ofReal (norm_nonneg _)] using congrArg ENNReal.toReal he
+
+/-- The isometry retains the original a.e. representative. -/
+theorem val_linearIsometryEquivMarcinkiewicz (hp : 1 < p) (u : WeakLp ℝ p μ) :
+    (linearIsometryEquivMarcinkiewicz hp u).val = toAEEqFun u := rfl
 
 end TauCeti.WeakLp
