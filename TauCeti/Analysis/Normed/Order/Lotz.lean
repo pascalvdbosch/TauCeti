@@ -49,6 +49,12 @@ on complementary positive parts of each positive vector have arbitrarily small s
 noncomputable def positiveFunctionalInfValue (f g : E →P[ℝ] ℝ) (u : E) : ℝ :=
   sInf ((fun x ↦ f x + g (u - x)) '' Set.Icc (0 : E) u)
 
+/-- The infimum value uses all decompositions of a vector into complementary parts. -/
+theorem positiveFunctionalInfValue_apply (f g : E →P[ℝ] ℝ) (u : E) :
+    positiveFunctionalInfValue f g u =
+      sInf ((fun x ↦ f x + g (u - x)) '' Set.Icc (0 : E) u) := by
+  rfl
+
 /-- Disjointness is equivalent to the vanishing of the Riesz–Kantorovich infimum formula. -/
 theorem PositiveFunctionalDisjoint.iff_infValue_eq_zero [IsOrderedAddMonoid E] {f g : E →P[ℝ] ℝ} :
     PositiveFunctionalDisjoint f g ↔ ∀ u, 0 ≤ u → positiveFunctionalInfValue f g u = 0 := by
