@@ -155,7 +155,7 @@ private theorem false_of_lotz_domination {F : Type*}
   obtain ⟨m, hm⟩ := (hto.eventually (gt_mem_nhds hε)).exists
   exact hm.not_ge (hwlower m)
 
-omit [Lattice F] in
+omit [Lattice E] in
 /-- A uniform positive bidual lower bound gives simultaneous norming vectors on each
 finite collection of functionals. -/
 theorem exists_unitBall_uniform_lt_of_le_bidual_apply
