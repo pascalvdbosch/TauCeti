@@ -5,6 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
+public import TauCeti.Analysis.Normed.Order.Lattice.Dual
 public import Mathlib.Topology.Algebra.Module.ContinuousLinearMap.Positive
 public import Mathlib.Analysis.Normed.Order.Lattice
 public import Mathlib.Analysis.Normed.Module.Basic
@@ -204,10 +205,22 @@ theorem tendsto_bidual_apply_of_lotz_domination {F : Type*}
     (h₂ : ∀ (u : ℕ → F) (T : ℕ → F →P[ℝ] F),
       (∀ n, u n ∈ Set.Icc (0 : F) u₀) → Pairwise (fun i j ↦ u i ⊓ u j = 0) →
       (∀ n, T n ∈ G) → ∃ v, ∀ n, T n (u n) ≤ v)
-    (g : ℕ → F →P[ℝ] ℝ) (hgdis : Pairwise fun i j ↦ PositiveFunctionalDisjoint (g i) (g j))
+    (g : ℕ → F →P[ℝ] ℝ)
+    (hgdis : Pairwise fun i j ↦
+      LatticeDual.toStrongDual.symm (g i).toContinuousLinearMap ⊓
+        LatticeDual.toStrongDual.symm (g j).toContinuousLinearMap = 0)
     (hgw : ∀ x, Tendsto (fun n ↦ g n x) atTop (𝓝 0))
     (Φ : StrongDual ℝ (StrongDual ℝ F)) :
     Tendsto (fun n ↦ Φ (g n).toContinuousLinearMap) atTop (𝓝 0) := by
+  have hdis : Pairwise fun i j ↦ PositiveFunctionalDisjoint (g i) (g j) := by
+    intro i j hij
+    refine PositiveFunctionalDisjoint.iff_infValue_eq_zero.2 fun u hu ↦ ?_
+    have h := LatticeDual.inf_apply_of_nonneg
+      (LatticeDual.toStrongDual.symm (g i).toContinuousLinearMap)
+      (LatticeDual.toStrongDual.symm (g j).toContinuousLinearMap) hu
+    rw [hgdis hij, LatticeDual.zero_apply] at h
+    simpa only [positiveFunctionalInfValue, LatticeDual.toStrongDual_symm_apply,
+      PositiveContinuousLinearMap.coe_toContinuousLinearMap] using h.symm
   by_contra hn
   rw [Metric.tendsto_atTop] at hn
   push Not at hn
@@ -232,7 +245,7 @@ theorem tendsto_bidual_apply_of_lotz_domination {F : Type*}
         simpa only [neg_apply, le_neg] using hφ' k⟩
   obtain ⟨δ, hδ, hnorm⟩ := exists_unitBall_uniform_lt_of_le_bidual_apply _ Ψ hε hΨ
   exact false_of_lotz_domination G hG u₀ hu₀ h₁ h₂ (g ∘ φ)
-    (fun _ _ hij ↦ hgdis (hφ.injective.ne hij)) (fun x ↦ (hgw x).comp hφ.tendsto_atTop)
+    (fun _ _ hij ↦ hdis (hφ.injective.ne hij)) (fun x ↦ (hgw x).comp hφ.tendsto_atTop)
     hδ hnorm
 
 end TauCeti
