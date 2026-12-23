@@ -37,6 +37,8 @@ bidual into `E`. This is unrelated to Helly's intersection theorem for convex se
   functionals and an element of the bidual.
 * `StrongDual.exists_norm_lt_and_forall_mem_apply_eq`: the same for a finite-dimensional
   subspace of the dual.
+* `StrongDual.exists_pos_forall_finset_exists_norm_le_one_and_forall_lt`: functionals on which a
+  real bidual element has a positive lower bound have common norming vectors on finite sets.
 * `StrongDual.norm_sum_apply_comp_single_le`: a coordinatewise bound for functionals on a finite
   product `κ → E`, paired with bidual vectors of norm at most one.
 * `TauCeti.exists_norm_lt_and_forall_apply_eq_iff`: Helly's criterion for prescribed values.
@@ -126,6 +128,22 @@ theorem exists_norm_lt_and_forall_mem_apply_eq (φ : StrongDual 𝕜 (StrongDual
   refine ⟨x, hx, fun f hf ↦ ?_⟩
   exact LinearMap.eqOn_span' (f := (ContinuousLinearMap.apply 𝕜 𝕜 x : StrongDual 𝕜 E →ₗ[𝕜] 𝕜))
     (g := (φ : StrongDual 𝕜 E →ₗ[𝕜] 𝕜)) (fun g hg ↦ hs ⟨g, hg⟩) hf
+
+/-- If a bidual element `Φ` of a real normed space is at least `ε > 0` on every functional `f i`,
+then there is `δ > 0` such that each finite set of these functionals exceeds `δ` at a common
+vector of the closed unit ball. The vector may depend on the finite set. -/
+theorem exists_pos_forall_finset_exists_norm_le_one_and_forall_lt {F ι : Type*}
+    [SeminormedAddCommGroup F] [NormedSpace ℝ F] (Φ : StrongDual ℝ (StrongDual ℝ F))
+    (f : ι → StrongDual ℝ F) {ε : ℝ} (hε : 0 < ε) (hΦ : ∀ i, ε ≤ Φ (f i)) :
+    ∃ δ > 0, ∀ A : Finset ι, ∃ x : F, ‖x‖ ≤ 1 ∧ ∀ i ∈ A, δ < f i x := by
+  have hM : 0 < ‖Φ‖ + 1 := by positivity
+  refine ⟨ε / (‖Φ‖ + 1) / 2, by positivity, fun A ↦ ?_⟩
+  obtain ⟨x, hx, hfx⟩ := Φ.exists_norm_lt_and_forall_apply_eq (fun i : A ↦ f i) one_pos
+  refine ⟨(‖Φ‖ + 1)⁻¹ • x, ?_, fun i hi ↦ ?_⟩
+  · rw [norm_smul, norm_inv, Real.norm_of_nonneg hM.le]
+    exact inv_mul_le_one_of_le₀ hx.le hM.le
+  · rw [map_smul, smul_eq_mul, hfx ⟨i, hi⟩, inv_mul_eq_div]
+    exact (half_lt_self (by positivity)).trans_le (div_le_div_of_nonneg_right (hΦ i) hM.le)
 
 /-- **Helly's lemma**, coordinatewise: a functional `f` of norm at most one on a finite product
 `κ → E` pairs bidual vectors `z i` of norm at most one with its coordinate functionals

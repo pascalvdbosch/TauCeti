@@ -27,6 +27,7 @@ even when the domain is incomplete, and can be used for dual and bidual order es
 * `LatticeDual.instLattice`: the Riesz–Kantorovich lattice operations.
 * `LatticeDual.sup_apply_of_nonneg` and `LatticeDual.inf_apply_of_nonneg`: evaluation formulas.
 * `LatticeDual.exists_add_lt_of_inf_eq_zero`: small splittings for functionals with zero infimum.
+* `LatticeDual.dualMap`: precomposition with a continuous linear map.
 * `LatticeDual.abs_apply_le_norm_mul_norm`: the operator-norm bound for the modulus.
 * `LatticeDual.instHasSolidNorm`: solidity of the dual norm.
 
@@ -87,6 +88,17 @@ noncomputable def toStrongDual : LatticeDual E ≃ₗᵢ[ℝ] StrongDual ℝ E :
 @[simp] theorem neg_apply (f : LatticeDual E) (x : E) : (-f) x = -f x := (rfl)
 @[simp] theorem zero_apply (x : E) : (0 : LatticeDual E) x = 0 := (rfl)
 @[simp] theorem smul_apply (c : ℝ) (f : LatticeDual E) (x : E) : (c • f) x = c * f x := (rfl)
+
+/-- Precomposition with a continuous linear map, as a map of ordered duals. -/
+noncomputable def dualMap {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F] (T : E →L[ℝ] F) :
+    LatticeDual F →L[ℝ] LatticeDual E :=
+  (toStrongDual (E := E)).symm.toContinuousLinearEquiv.toContinuousLinearMap.comp
+    ((ContinuousLinearMap.precomp ℝ T).comp
+      (toStrongDual (E := F)).toContinuousLinearEquiv.toContinuousLinearMap)
+
+@[simp] theorem dualMap_apply {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
+    (T : E →L[ℝ] F) (f : LatticeDual F) (x : E) : dualMap T f x = f (T x) := by
+  simp [dualMap]
 
 variable [Lattice E] [IsOrderedAddMonoid E]
 
