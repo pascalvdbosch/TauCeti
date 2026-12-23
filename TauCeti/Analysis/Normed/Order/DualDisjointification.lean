@@ -6,6 +6,7 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.Analysis.Normed.Order.ContinuousMapDisjointNorming
+public import TauCeti.Analysis.Normed.Order.Lattice.Dual
 import TauCeti.Analysis.Normed.Order.Kakutani
 import TauCeti.Analysis.Normed.Order.PrincipalIdeal
 import Mathlib.Topology.ContinuousMap.Lattice
@@ -129,11 +130,10 @@ private theorem exists_disjoint_norming_of_compact_interval_representation
 pairwise disjoint blocks and is uniformly bounded below at a positive vector has a subsequence
 which is uniformly bounded below on disjoint test vectors in that vector's order interval. -/
 theorem exists_disjoint_norming_subsequence [HasSolidNorm E] [PosSMulMono ℝ E] [CompleteSpace E]
-    (f : ℕ → E →P[ℝ] ℝ) {u₀ : E} (hu₀ : 0 ≤ u₀) {δ : ℝ} (hδ : 0 < δ)
+    (f : ℕ → LatticeDual E) (hpos : ∀ n, 0 ≤ f n) {u₀ : E} (hu₀ : 0 ≤ u₀) {δ : ℝ} (hδ : 0 < δ)
     (hf : ∀ n, δ ≤ f n u₀)
     (hfd : ∀ N : ℕ, ∃ P : Finset ℕ, P.card = N ∧ Set.Pairwise (P : Set ℕ)
-      (fun a b ↦ ∀ w : E, 0 ≤ w → ∀ r : ℝ, 0 < r →
-        ∃ x ∈ Icc 0 w, f a x + f b (w - x) < r)) :
+      (fun a b ↦ f a ⊓ f b = 0)) :
     ∃ (ν : ℕ → ℕ) (v : ℕ → E), StrictMono ν ∧
       (∀ j, v j ∈ Icc 0 u₀) ∧ Pairwise (fun i j ↦ v i ⊓ v j = 0) ∧
       ∀ j, δ / 8 ≤ f (ν j) (v j) := by
@@ -143,7 +143,16 @@ theorem exists_disjoint_norming_subsequence [HasSolidNorm E] [PosSMulMono ℝ E]
     rw [h, map_zero] at h₀
     exact hδ.not_ge h₀
   obtain ⟨K, _, _, _, T, hmono, hone, hinf, hsurj⟩ := exists_compact_interval_representation hu₀ hne
-  rw [← hone] at hf ⊢
-  exact exists_disjoint_norming_of_compact_interval_representation T hmono hinf hsurj f hδ hf hfd
+  let p (n : ℕ) : E →P[ℝ] ℝ := PositiveContinuousLinearMap.mk₀ (LatticeDual.toStrongDual (f n))
+    fun x hx ↦ by simpa only [LatticeDual.toStrongDual_apply] using
+      LatticeDual.apply_nonneg (hpos n) hx
+  have hp (n : ℕ) (x : E) : p n x = f n x := by
+    simp only [p, PositiveContinuousLinearMap.mk₀_apply, LatticeDual.toStrongDual_apply]
+  simp only [← hone, ← hp] at hf ⊢
+  refine exists_disjoint_norming_of_compact_interval_representation T hmono hinf hsurj p hδ hf
+    fun N ↦ ?_
+  obtain ⟨P, hP, hdis⟩ := hfd N
+  refine ⟨P, hP, fun a ha b hb hab w hw r hr ↦ ?_⟩
+  simpa only [hp] using LatticeDual.exists_add_lt_of_inf_eq_zero (hdis ha hb hab) hw hr
 
 end TauCeti
