@@ -42,7 +42,8 @@ theorem isGrothendieck_of_positiveInterval {α : Type*} [MeasurableSpace α] {μ
     rw [← univ_prod_univ, Measure.prod_prod, measure_univ (μ := η), mul_one, hν]
   obtain ⟨e⟩ := (ν.prod η).nonempty_mod0MeasureIso_positiveInterval
   apply isGrothendieck_of_prod_probability (ν := η)
-  apply (linearIsometryEquivOfMod0MeasureIso (E := ℝ) hp e).toContinuousLinearEquiv.isGrothendieck_iff.mpr
+  let L := linearIsometryEquivOfMod0MeasureIso (E := ℝ) (p := p) e
+  apply L.toContinuousLinearEquiv.isGrothendieck_iff.mpr
   rwa [hmass]
 
 end TauCeti.WeakLp
