@@ -46,7 +46,7 @@ theorem isGrothendieck_of_pi_real (hp : 1 < p)
   let : SigmaFinite ν := hν
   have hmp : MeasurePreserving T μ ν := ⟨hT, rfl⟩
   have hmass : ν univ = μ univ := by rw [Measure.map_apply hT MeasurableSet.univ, preimage_univ]
-  let I := compMeasurePreserving hmp hp (E := ℝ)
+  let I := hmp.weakLpPullback (E := ℝ) (p := p)
   let S := LinearMap.range I.toLinearMap
   refine ⟨S, ?_, ?_⟩
   · exact I.equivRange.toContinuousLinearEquiv.isGrothendieck_iff.mp (h ν hmass)
@@ -54,13 +54,13 @@ theorem isGrothendieck_of_pi_real (hp : 1 < p)
     let g (y : ℕ × (ℕ → ℝ)) : ℝ := y.2 n
     have hgm : Measurable g := (measurable_pi_apply n).comp measurable_snd
     have hg : MemLorentz g (ENNReal.ofReal p) ∞ ν := by
-      rw [memLorentz_iff, ← eLorentzNorm_comp_measurePreserving hmp hgm.aestronglyMeasurable]
+      rw [memLorentz_iff, ← hmp.eLorentzNorm_comp hgm.aestronglyMeasurable]
       have hcoord' : (g ∘ T) =ᵐ[μ] ⇑(toAEEqFun (u n)) := hcoord n
       rw [eLorentzNorm_congr_ae hcoord']
       exact ((exists_ae_eq_iff_memLorentz hp).1 ⟨u n, Filter.EventuallyEq.rfl⟩).eLorentzNorm_lt_top
     obtain ⟨v, hv⟩ := (exists_ae_eq_iff_memLorentz hp).2 hg
     refine ⟨v, toAEEqFun_injective (AEEqFun.ext ?_)⟩
-    exact (coeFn_compMeasurePreserving hmp hp v).trans
+    exact (hmp.coeFn_weakLpPullback v).trans
       ((hmp.quasiMeasurePreserving.ae_eq_comp hv).trans (hcoord n))
 
 end TauCeti.WeakLp

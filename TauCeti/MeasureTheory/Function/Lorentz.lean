@@ -201,7 +201,7 @@ theorem memLorentz_measure_zero : MemLorentz f p q (0 : Measure α) := by simp [
 
 /-- The Lorentz gauge of an a.e. strongly measurable function is unchanged by pullback
 along a measure-preserving map, for all primary and secondary exponents. -/
-theorem eLorentzNorm_comp_measurePreserving {β F : Type*} [MeasurableSpace β]
+theorem _root_.MeasureTheory.MeasurePreserving.eLorentzNorm_comp {β F : Type*} [MeasurableSpace β]
     [TopologicalSpace F] [ContinuousENorm F] {ν : Measure β} {T : α → β} {u : β → F}
     (hT : MeasurePreserving T μ ν) (hu : AEStronglyMeasurable u ν) :
     eLorentzNorm (u ∘ T) p q μ = eLorentzNorm u p q ν := by
