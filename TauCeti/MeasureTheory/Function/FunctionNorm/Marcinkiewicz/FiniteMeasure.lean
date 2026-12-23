@@ -41,7 +41,8 @@ theorem HasLowerDilationGap.exists_uniform_marcinkiewicz_of_isFiniteMeasure
   have hb : 0 < b := zero_lt_one.trans_le (le_max_right _ _)
   have hμ : μ univ ≤ ENNReal.ofReal b :=
     (ENNReal.le_ofReal_iff_toReal_le (measure_ne_top μ univ) hb.le).2 (le_max_left _ _)
-  obtain ⟨φ, hc, hg, hlo, hhi⟩ := h.exists_uniform_of_nhdsGT_zero hψ hψ₀ b hε
+  obtain ⟨φ, hc, hg, hlo, hhi⟩ :=
+    h.exists_hasLowerDilationGap_principal_Ioi_le_one_add_mul hψ hψ₀ b hε
   refine ⟨φ, hc, hg, hlo, fun f ↦ ⟨FunctionNorm.marcinkiewicz_le_of_le hlo f, ?_⟩⟩
   exact FunctionNorm.marcinkiewicz_le_mul_of_le_on_Ioc hb hμ (add_pos one_pos hε)
     (fun t ht ↦ hψ.monotoneOn_Ioi_of_nonneg hψ₀ hb (hb.trans_le ht) ht) hhi f
