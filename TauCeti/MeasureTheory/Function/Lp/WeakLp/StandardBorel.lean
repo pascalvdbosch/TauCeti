@@ -46,7 +46,7 @@ theorem isGrothendieck_of_pi_real (hp : 1 < p)
   let : SigmaFinite ν := hν
   have hmp : MeasurePreserving T μ ν := ⟨hT, rfl⟩
   have hmass : ν univ = μ univ := by rw [Measure.map_apply hT MeasurableSet.univ, preimage_univ]
-  let I := hmp.weakLpPullback (E := ℝ) (p := p)
+  let I := hmp.weakLpCompMeasurePreservingₗᵢ (E := ℝ) (p := p)
   let S := LinearMap.range I.toLinearMap
   refine ⟨S, ?_, ?_⟩
   · exact I.equivRange.toContinuousLinearEquiv.isGrothendieck_iff.mp (h ν hmass)
@@ -60,7 +60,7 @@ theorem isGrothendieck_of_pi_real (hp : 1 < p)
       exact ((exists_ae_eq_iff_memLorentz hp).1 ⟨u n, Filter.EventuallyEq.rfl⟩).eLorentzNorm_lt_top
     obtain ⟨v, hv⟩ := (exists_ae_eq_iff_memLorentz hp).2 hg
     refine ⟨v, toAEEqFun_injective (AEEqFun.ext ?_)⟩
-    exact (hmp.coeFn_weakLpPullback v).trans
+    exact (hmp.coeFn_weakLpCompMeasurePreservingₗᵢ v).trans
       ((hmp.quasiMeasurePreserving.ae_eq_comp hv).trans (hcoord n))
 
 end TauCeti.WeakLp
